@@ -1,0 +1,86 @@
+# 部署流程（SPEC §12.2）。Cloud Build trigger 只在 ^main$ 觸發。
+# PR 檢查由 .github/workflows/ci.yml 負責；這裡在部署前再跑一次測試，確保 main 上的版本通過。
+#
+# 需要在 trigger 設定的 substitutions（見 infra/README.md）：
+#   _SNAPSHOT_BUCKET、_GEMINI_MODEL、_PUBLIC_ORIGIN（正式網域：https://cara.tw）；_REGION 預設 asia-east1
+# trigger 要用 stock-market-heat-build 這個 service account 執行。
+
+substitutions:
+  _REGION: asia-east1
+  _SERVICE: stock-market-heat
+  _REPO: stock-market-heat
+  _IMAGE: ${_REGION}-docker.pkg.dev/${PROJECT_ID}/${_REPO}/${_SERVICE}:${SHORT_SHA}
+
+options:
+  logging: CLOUD_LOGGING_ONLY
+  dynamicSubstitutions: true
+
+# 測試、兩次安裝依賴、Docker build 加起來可能超過預設的 10 分鐘
+timeout: 1800s
+
+steps:
+  - id: backend-test
+    name: python:3.12-slim
+    dir: backend
+    entrypoint: sh
+    args: ['-c', 'pip install -q -r requirements-dev.txt && pytest -q']
+
+  - id: frontend-check
+    name: node:22-bookworm-slim
+    dir: frontend
+    entrypoint: sh
+    # 最後一段：前端 bundle 不能出現任何金鑰（SPEC §11.4、§12.2）
+    args:
+      - -c
+      - |
+        set -e
+        npm ci && npm run lint && npm run test && npm run build
+        if grep -rEi 'FUGLE_API_KEY|GEMINI_API_KEY|AIza[0-9A-Za-z_-]{20,}' dist/; then
+          echo "前端 bundle 中出現疑似金鑰" && exit 1
+        fi
+
+  - id: build
+    name: gcr.io/cloud-builders/docker
+    args: ['build', '-t', '${_IMAGE}', '.']
+
+  - id: push
+    name: gcr.io/cloud-builders/docker
+    args: ['push', '${_IMAGE}']
+
+  - id: deploy
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ${_SERVICE}
+      - --image=${_IMAGE}
+      - --region=${_REGION}
+      - --allow-unauthenticated
+      - --min-instances=0
+      - --max-instances=1
+      - --timeout=3600
+      # 服務用專屬的 service account（只能讀 GCS、讀 Secret），不用專案預設帳號
+      - --service-account=${_SERVICE}-run@${PROJECT_ID}.iam.gserviceaccount.com
+      - --set-env-vars=SNAPSHOT_BUCKET=${_SNAPSHOT_BUCKET},GEMINI_MODEL=${_GEMINI_MODEL},PUBLIC_ORIGIN=${_PUBLIC_ORIGIN}
+      - --set-secrets=FUGLE_API_KEY=FUGLE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
+
+  # 兩個 Job 和服務用同一個 image（SPEC §12.2 第 5 步）。
+  # 第一次部署時 Job 還沒建立（要用這次 build 出來的 image 建），所以不存在的 Job 先跳過。
+  - id: update-jobs
+    name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
+    entrypoint: bash
+    args:
+      - -c
+      - |
+        set -e
+        for job in ${_SERVICE}-daily ${_SERVICE}-backfill; do
+          if gcloud run jobs describe "$$job" --region=${_REGION} >/dev/null 2>&1; then
+            gcloud run jobs update "$$job" --image=${_IMAGE} --region=${_REGION}
+          else
+            echo "$$job 還沒建立，跳過（照 infra/README.md 建立後，下次部署就會更新）"
+          fi
+        done
+
+images:
+  - ${_IMAGE}

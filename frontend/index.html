@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>stock-market-heat｜台股盤後市場熱度</title>
+    <meta name="description" content="每天收盤後，掌握台股市場在關注什麼：產業熱度、關注度排行與選股器。" />
+    <script>
+      // 在畫面渲染前套用深色模式，避免閃一下淺色（邏輯同 src/composables/useTheme.ts）
+      try {
+        // 預設淺色，只有手動選過深色才套用
+        if (localStorage.getItem('stock-market-heat:theme') === 'dark') document.documentElement.classList.add('dark')
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

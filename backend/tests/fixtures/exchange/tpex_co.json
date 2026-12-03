@@ -1,0 +1,23 @@
+[
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "5274",
+  "CompanyName": "信驊科技股份有限公司",
+  "CompanyAbbreviation": "信驊",
+  "SecuritiesIndustryCode": "24"
+ },
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "6488",
+  "CompanyName": "環球晶圓股份有限公司",
+  "CompanyAbbreviation": "環球晶",
+  "SecuritiesIndustryCode": "24"
+ },
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "8069",
+  "CompanyName": "元太科技工業股份有限公司",
+  "CompanyAbbreviation": "元太",
+  "SecuritiesIndustryCode": "26"
+ }
+]

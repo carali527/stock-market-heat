@@ -1,0 +1,212 @@
+"""富果 K 線 REST 代理（SPEC §8.1 candles、§11.1）。
+
+- 只提供 K 線一個用途，不是萬用代理。
+- 全站共用 token bucket：每分鐘 55 次。用完時回 429 與 Retry-After。
+- 快取：日／週／月 K 快取到快照更新；分 K 盤中快取 30 秒、其他時間 10 分鐘。
+- 區間超過 1 年時分段查詢再合併（富果單次必須小於 1 年）。
+- 成交量一律換算成股數：富果日／週／月 K 是股，分 K 是張（實測）。
+- 富果的歷史分 K 要等收盤後一段時間才會包含當天（12/02 14:22 實測查當天回 404），
+  所以分 K 區間包含今天時，今天的部分改用 `/intraday/candles`，之前的日期才走歷史端點。
+- 富果查無資料時回 404（例如休市日），當成沒有資料，不是上游錯誤。
+"""
+
+import asyncio
+import math
+import time
+from collections import OrderedDict
+from collections.abc import Awaitable, Callable
+from datetime import date, datetime, timedelta
+from typing import Any
+
+import httpx2 as httpx
+
+from app.core.errors import ApiError
+from app.core.timeutil import TAIPEI
+
+ENDPOINTS = {
+    "historical": "https://api.fugle.tw/marketdata/v1.0/stock/historical/candles",
+    "intraday": "https://api.fugle.tw/marketdata/v1.0/stock/intraday/candles",
+}
+DAILY_TF = ("D", "W", "M")
+MINUTE_TF = ("1", "5", "15", "30", "60")
+TIMEFRAMES = DAILY_TF + MINUTE_TF
+MAX_CHUNK_DAYS = 364
+MAX_MINUTE_RANGE_DAYS = 31
+RATE_PER_MINUTE = 55
+MINUTE_CACHE_OPEN_SECONDS = 30
+MINUTE_CACHE_CLOSED_SECONDS = 600
+CACHE_SIZE = 300
+
+# (端點種類 historical|intraday, 股票代碼, 查詢參數) -> 富果回應
+Fetch = Callable[[str, str, dict[str, str]], Awaitable[dict[str, Any]]]
+
+
+class TokenBucket:
+    def __init__(self, rate_per_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self.capacity = float(rate_per_minute)
+        self.tokens = float(rate_per_minute)
+        self.rate = rate_per_minute / 60.0
+        self._clock = clock
+        self._last = clock()
+
+    def _refill(self) -> None:
+        now = self._clock()
+        self.tokens = min(self.capacity, self.tokens + (now - self._last) * self.rate)
+        self._last = now
+
+    def try_take(self, n: int = 1) -> float:
+        """拿得到回傳 0；拿不到回傳要等幾秒。"""
+        self._refill()
+        if self.tokens >= n:
+            self.tokens -= n
+            return 0.0
+        return (n - self.tokens) / self.rate
+
+
+def default_range(tf: str, latest: date) -> tuple[date, date]:
+    """SPEC §3.5：日 K 約 6 個月、分 K 為當日；週 K 2 年、月 K 5 年。"""
+    if tf in MINUTE_TF:
+        return latest, latest
+    days = {"D": 183, "W": 730, "M": 1826}[tf]
+    return latest - timedelta(days=days), latest
+
+
+def chunks(start: date, end: date) -> list[tuple[date, date]]:
+    out = []
+    cursor = start
+    while cursor <= end:
+        chunk_end = min(end, cursor + timedelta(days=MAX_CHUNK_DAYS - 1))
+        out.append((cursor, chunk_end))
+        cursor = chunk_end + timedelta(days=1)
+    return out
+
+
+def normalize(rows: list[dict[str, Any]], tf: str) -> list[dict[str, Any]]:
+    factor = 1000 if tf in MINUTE_TF else 1
+    seen: dict[str, dict[str, Any]] = {}
+    for r in rows:
+        seen[r["date"]] = {
+            "time": r["date"],
+            "open": r.get("open"),
+            "high": r.get("high"),
+            "low": r.get("low"),
+            "close": r.get("close"),
+            "volume": None if r.get("volume") is None else int(r["volume"] * factor),
+        }
+    return [seen[k] for k in sorted(seen)]
+
+
+class CandleService:
+    def __init__(
+        self,
+        api_key: str,
+        fetch: Fetch | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.api_key = api_key
+        self._fetch = fetch or self._http_fetch
+        self._clock = clock
+        self.bucket = TokenBucket(RATE_PER_MINUTE, clock)
+        self._cache: OrderedDict[tuple, tuple[float, list[dict[str, Any]]]] = OrderedDict()
+        self._inflight: dict[tuple, asyncio.Future] = {}
+
+    async def _http_fetch(self, kind: str, symbol: str, params: dict[str, str]) -> dict[str, Any]:
+        async with httpx.AsyncClient(timeout=20) as client:
+            res = await client.get(f"{ENDPOINTS[kind]}/{symbol}", params=params, headers={"X-API-KEY": self.api_key})
+        if res.status_code == 404:  # 查無資料（例如休市日、當天還沒併入歷史資料）
+            return {"data": []}
+        if res.status_code == 429:
+            raise ApiError(429, "RATE_LIMITED", "K 線查詢次數已達上限，請稍後再試", {"Retry-After": "60"})
+        if res.status_code >= 400:
+            raise ApiError(502, "UPSTREAM_ERROR", "K 線資料暫時無法取得，請稍後再試")
+        return res.json()
+
+    def _cache_get(self, key: tuple) -> list[dict[str, Any]] | None:
+        hit = self._cache.get(key)
+        if hit is None:
+            return None
+        expires, rows = hit
+        if self._clock() >= expires:
+            self._cache.pop(key, None)
+            return None
+        self._cache.move_to_end(key)
+        return rows
+
+    def _cache_put(self, key: tuple, rows: list[dict[str, Any]], ttl: float) -> None:
+        self._cache[key] = (self._clock() + ttl, rows)
+        self._cache.move_to_end(key)
+        while len(self._cache) > CACHE_SIZE:
+            self._cache.popitem(last=False)
+
+    async def candles(
+        self,
+        symbol: str,
+        tf: str,
+        start: date,
+        end: date,
+        *,
+        snapshot_date: str,
+        market_open: bool,
+        today: date | None = None,
+    ) -> list[dict[str, Any]]:
+        if not self.api_key:
+            raise ApiError(503, "SERVICE_UNAVAILABLE", "K 線服務尚未設定，請稍後再試")
+        if tf in MINUTE_TF and (end - start).days >= MAX_MINUTE_RANGE_DAYS:
+            raise ApiError(422, "VALIDATION_ERROR", f"分 K 查詢區間最多 {MAX_MINUTE_RANGE_DAYS} 天")
+
+        today = today or datetime.now(TAIPEI).date()
+        minute = tf in MINUTE_TF
+        # 日／週／月 K 的快取跟著快照日期失效；分 K 跟著「今天」
+        key = (symbol, tf, start.isoformat(), end.isoformat(), today.isoformat() if minute else snapshot_date)
+        cached = self._cache_get(key)
+        if cached is not None:
+            return cached
+        if key in self._inflight:  # 同一個查詢正在進行，共用結果
+            return await asyncio.shield(self._inflight[key])
+
+        requests: list[tuple[str, dict[str, str]]] = []
+        if minute and start <= today <= end:
+            # 今天的分 K 從 intraday 拿；之前的日期走歷史端點
+            history_end = today - timedelta(days=1)
+            if start <= history_end:
+                requests += [
+                    ("historical", {"timeframe": tf, "from": s.isoformat(), "to": e.isoformat()})
+                    for s, e in chunks(start, history_end)
+                ]
+            requests.append(("intraday", {"timeframe": tf}))
+        else:
+            requests = [
+                ("historical", {"timeframe": tf, "from": s.isoformat(), "to": e.isoformat()})
+                for s, e in chunks(start, end)
+            ]
+
+        wait = self.bucket.try_take(len(requests))
+        if wait:
+            raise ApiError(
+                429, "RATE_LIMITED", "K 線查詢次數已達上限，請稍後再試", {"Retry-After": str(math.ceil(wait))}
+            )
+
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._inflight[key] = future
+        try:
+            rows: list[dict[str, Any]] = []
+            for kind, params in requests:
+                body = await self._fetch(kind, symbol, params)
+                rows.extend(body.get("data") or [])
+            # 只留區間內的資料（休市日查 intraday 可能拿到前一個交易日）
+            lo, hi = start.isoformat(), end.isoformat()
+            rows = [r for r in rows if lo <= str(r.get("date", ""))[:10] <= hi]
+            result = normalize(rows, tf)
+            if tf in DAILY_TF:
+                ttl = 24 * 3600.0
+            else:
+                ttl = MINUTE_CACHE_OPEN_SECONDS if market_open else MINUTE_CACHE_CLOSED_SECONDS
+            self._cache_put(key, result, ttl)
+            future.set_result(result)
+            return result
+        except Exception as exc:
+            future.set_exception(exc)
+            future.exception()  # 已經取用，避免 "never retrieved" 警告
+            raise
+        finally:
+            self._inflight.pop(key, None)

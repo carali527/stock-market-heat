@@ -1,0 +1,8 @@
+# 正式環境依賴，版本鎖定。新增套件時一併鎖版本。
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-dotenv==1.2.4
+httpx2==2.17.0
+google-cloud-storage==3.17.2
+google-genai==3.6.1
+websockets==17.4
