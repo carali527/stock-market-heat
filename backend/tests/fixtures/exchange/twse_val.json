@@ -1,0 +1,50 @@
+[
+ {
+  "Date": "1151130",
+  "Code": "1101",
+  "Name": "台泥",
+  "PEratio": "73.00",
+  "DividendYield": "3.13",
+  "PBratio": "0.82"
+ },
+ {
+  "Date": "1151130",
+  "Code": "1423",
+  "Name": "利華",
+  "PEratio": "30.09",
+  "DividendYield": "11.29",
+  "PBratio": "0.95"
+ },
+ {
+  "Date": "1151130",
+  "Code": "2317",
+  "Name": "鴻海",
+  "PEratio": "13.76",
+  "DividendYield": "3.15",
+  "PBratio": "1.62"
+ },
+ {
+  "Date": "1151130",
+  "Code": "2330",
+  "Name": "台積電",
+  "PEratio": "23.21",
+  "DividendYield": "0.96",
+  "PBratio": "8.45"
+ },
+ {
+  "Date": "1151130",
+  "Code": "2454",
+  "Name": "聯發科",
+  "PEratio": "64.26",
+  "DividendYield": "1.34",
+  "PBratio": "13.71"
+ },
+ {
+  "Date": "1151130",
+  "Code": "2881",
+  "Name": "富邦金",
+  "PEratio": "13.99",
+  "DividendYield": "3.01",
+  "PBratio": "1.64"
+ }
+]

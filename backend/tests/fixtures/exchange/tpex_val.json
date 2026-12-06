@@ -1,0 +1,29 @@
+[
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "5274",
+  "CompanyName": "信驊",
+  "PriceEarningRatio": "68.04",
+  "DividendPerShare": "81.00000000",
+  "YieldRatio": "0.77",
+  "PriceBookRatio": "44.38"
+ },
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "6488",
+  "CompanyName": "環球晶",
+  "PriceEarningRatio": "31.64",
+  "DividendPerShare": "7.70000000",
+  "YieldRatio": "1.37",
+  "PriceBookRatio": "2.03"
+ },
+ {
+  "Date": "1151130",
+  "SecuritiesCompanyCode": "8069",
+  "CompanyName": "元太",
+  "PriceEarningRatio": "14.42",
+  "DividendPerShare": "5.88820682",
+  "YieldRatio": "4.58",
+  "PriceBookRatio": "1.80"
+ }
+]

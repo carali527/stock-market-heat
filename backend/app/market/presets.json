@@ -1,0 +1,90 @@
+[
+  {
+    "id": "volume_surge_red",
+    "name": "爆量長紅",
+    "tag": "熱門",
+    "description": "量比 ≥ 2・漲幅 ≥ 3%",
+    "conditions": [
+      {
+        "field": "volume_ratio_5d",
+        "op": ">=",
+        "value": 2
+      },
+      {
+        "field": "change_pct",
+        "op": ">=",
+        "value": 3
+      }
+    ]
+  },
+  {
+    "id": "break_ma60",
+    "name": "突破季線",
+    "tag": "趨勢",
+    "description": "收盤突破 MA60",
+    "conditions": [
+      {
+        "field": "cross_above_ma60",
+        "op": "==",
+        "value": true
+      }
+    ]
+  },
+  {
+    "id": "new_high_52w",
+    "name": "52 週新高",
+    "tag": "動能",
+    "description": "收盤創近一年新高",
+    "conditions": [
+      {
+        "field": "is_new_high_52w",
+        "op": "==",
+        "value": true
+      }
+    ]
+  },
+  {
+    "id": "rsi_oversold",
+    "name": "RSI 超賣",
+    "tag": "反轉",
+    "description": "RSI14 ≤ 30",
+    "conditions": [
+      {
+        "field": "rsi14",
+        "op": "<=",
+        "value": 30
+      }
+    ]
+  },
+  {
+    "id": "high_yield",
+    "name": "高殖利率",
+    "tag": "價值",
+    "description": "殖利率 ≥ 5%・PE > 0",
+    "conditions": [
+      {
+        "field": "dividend_yield",
+        "op": ">=",
+        "value": 5
+      },
+      {
+        "field": "pe",
+        "op": ">",
+        "value": 0
+      }
+    ]
+  },
+  {
+    "id": "revenue_growth",
+    "name": "營收成長",
+    "tag": "基本面",
+    "description": "月營收年增 ≥ 20%",
+    "conditions": [
+      {
+        "field": "revenue_yoy_pct",
+        "op": ">=",
+        "value": 20
+      }
+    ]
+  }
+]

@@ -1,0 +1,2436 @@
+{
+  "asOf": "2026-11-30",
+  "isLatest": true,
+  "marketStatus": "after_close",
+  "indices": [
+    {
+      "code": "TAIEX",
+      "name": "加權指數",
+      "close": 41119.55,
+      "change": 1811.47,
+      "changePct": 4.61
+    },
+    {
+      "code": "TPEX",
+      "name": "櫃買指數",
+      "close": 303.09,
+      "change": 17.32,
+      "changePct": 6.06
+    }
+  ],
+  "breadth": {
+    "up": 1484,
+    "down": 373,
+    "flat": 106
+  },
+  "totalValue": 1218868665413.0,
+  "totalValueVs5dPct": 23.31,
+  "industries": [
+    {
+      "code": "24",
+      "name": "半導體業",
+      "changePct": 5.08,
+      "changePctValueWeighted": 6.83,
+      "valueShare": 37.36,
+      "valueVs5d": 1.19,
+      "upRatio": 0.9565,
+      "topStocks": [
+        {
+          "symbol": "3259",
+          "name": "鑫創",
+          "market": "OTC",
+          "industry": "24",
+          "industryName": "半導體業",
+          "isEtf": false,
+          "close": 5.39,
+          "change": 0.49,
+          "changePct": 10.0,
+          "volume": 146015,
+          "value": 772250,
+          "volumeRatio5d": 1.07,
+          "attention": 0.9,
+          "attentionRank": 103,
+          "attentionParts": {
+            "volume": 0.63,
+            "move": 0.27
+          }
+        },
+        {
+          "symbol": "3581",
+          "name": "博磊",
+          "market": "OTC",
+          "industry": "24",
+          "industryName": "半導體業",
+          "isEtf": false,
+          "close": 67.1,
+          "change": 6.1,
+          "changePct": 10.0,
+          "volume": 296418,
+          "value": 19432896,
+          "volumeRatio5d": 0.78,
+          "attention": -0.13,
+          "attentionRank": 614,
+          "attentionParts": {
+            "volume": -0.35,
+            "move": 0.22
+          }
+        },
+        {
+          "symbol": "5274",
+          "name": "信驊",
+          "market": "OTC",
+          "industry": "24",
+          "industryName": "半導體業",
+          "isEtf": false,
+          "close": 10560.0,
+          "change": 960.0,
+          "changePct": 10.0,
+          "volume": 406637,
+          "value": 4219881340,
+          "volumeRatio5d": 0.82,
+          "attention": -0.1,
+          "attentionRank": 558,
+          "attentionParts": {
+            "volume": -0.21,
+            "move": 0.26
+          }
+        }
+      ]
+    },
+    {
+      "code": "28",
+      "name": "電子零組件業",
+      "changePct": 4.83,
+      "changePctValueWeighted": 6.93,
+      "valueShare": 24.36,
+      "valueVs5d": 1.49,
+      "upRatio": 0.9,
+      "topStocks": [
+        {
+          "symbol": "2413",
+          "name": "環科",
+          "market": "TSE",
+          "industry": "28",
+          "industryName": "電子零組件業",
+          "isEtf": false,
+          "close": 59.4,
+          "change": 5.4,
+          "changePct": 10.0,
+          "volume": 49421628,
+          "value": 2786508704,
+          "volumeRatio5d": 7.11,
+          "attention": 1.79,
+          "attentionRank": 10,
+          "attentionParts": {
+            "volume": 1.2,
+            "move": 0.25
+          }
+        },
+        {
+          "symbol": "3236",
+          "name": "千如",
+          "market": "OTC",
+          "industry": "28",
+          "industryName": "電子零組件業",
+          "isEtf": false,
+          "close": 35.2,
+          "change": 3.2,
+          "changePct": 10.0,
+          "volume": 2737533,
+          "value": 93667725,
+          "volumeRatio5d": 1.74,
+          "attention": 1.25,
+          "attentionRank": 52,
+          "attentionParts": {
+            "volume": 0.67,
+            "move": 0.22
+          }
+        },
+        {
+          "symbol": "5464",
+          "name": "霖宏",
+          "market": "OTC",
+          "industry": "28",
+          "industryName": "電子零組件業",
+          "isEtf": false,
+          "close": 33.55,
+          "change": 3.05,
+          "changePct": 10.0,
+          "volume": 384662,
+          "value": 12464696,
+          "volumeRatio5d": 0.2,
+          "attention": 0.11,
+          "attentionRank": 363,
+          "attentionParts": {
+            "volume": -0.13,
+            "move": 0.24
+          }
+        }
+      ]
+    },
+    {
+      "code": "25",
+      "name": "電腦及週邊設備業",
+      "changePct": 3.16,
+      "changePctValueWeighted": 4.84,
+      "valueShare": 6.47,
+      "valueVs5d": 1.45,
+      "upRatio": 0.8468,
+      "topStocks": [
+        {
+          "symbol": "2465",
+          "name": "麗臺",
+          "market": "TSE",
+          "industry": "25",
+          "industryName": "電腦及週邊設備業",
+          "isEtf": false,
+          "close": 121.0,
+          "change": 11.0,
+          "changePct": 10.0,
+          "volume": 7168993,
+          "value": 839795067,
+          "volumeRatio5d": 0.8,
+          "attention": 0.24,
+          "attentionRank": 284,
+          "attentionParts": {
+            "volume": -0.22,
+            "move": 0.19
+          }
+        },
+        {
+          "symbol": "2305",
+          "name": "全友",
+          "market": "TSE",
+          "industry": "25",
+          "industryName": "電腦及週邊設備業",
+          "isEtf": false,
+          "close": 33.05,
+          "change": 3.0,
+          "changePct": 9.98,
+          "volume": 2483211,
+          "value": 80753978,
+          "volumeRatio5d": 2.62,
+          "attention": 0.37,
+          "attentionRank": 215,
+          "attentionParts": {
+            "volume": -0.28,
+            "move": 0.25
+          }
+        },
+        {
+          "symbol": "3701",
+          "name": "大眾控",
+          "market": "TSE",
+          "industry": "25",
+          "industryName": "電腦及週邊設備業",
+          "isEtf": false,
+          "close": 63.9,
+          "change": 5.8,
+          "changePct": 9.98,
+          "volume": 31995567,
+          "value": 1967199398,
+          "volumeRatio5d": 3.88,
+          "attention": 1.45,
+          "attentionRank": 32,
+          "attentionParts": {
+            "volume": 1.02,
+            "move": 0.13
+          }
+        }
+      ]
+    },
+    {
+      "code": "27",
+      "name": "通信網路業",
+      "changePct": 3.86,
+      "changePctValueWeighted": 5.44,
+      "valueShare": 5.45,
+      "valueVs5d": 1.64,
+      "upRatio": 0.8352,
+      "topStocks": [
+        {
+          "symbol": "3221",
+          "name": "台嘉碩",
+          "market": "OTC",
+          "industry": "27",
+          "industryName": "通信網路業",
+          "isEtf": false,
+          "close": 39.6,
+          "change": 3.6,
+          "changePct": 10.0,
+          "volume": 11026906,
+          "value": 423152289,
+          "volumeRatio5d": 8.83,
+          "attention": 1.79,
+          "attentionRank": 11,
+          "attentionParts": {
+            "volume": 1.2,
+            "move": 0.25
+          }
+        },
+        {
+          "symbol": "3234",
+          "name": "光環",
+          "market": "OTC",
+          "industry": "27",
+          "industryName": "通信網路業",
+          "isEtf": false,
+          "close": 110.0,
+          "change": 10.0,
+          "changePct": 10.0,
+          "volume": 1115485,
+          "value": 122376350,
+          "volumeRatio5d": 0.86,
+          "attention": 1.0,
+          "attentionRank": 89,
+          "attentionParts": {
+            "volume": -0.3,
+            "move": 0.22
+          }
+        },
+        {
+          "symbol": "3163",
+          "name": "波若威",
+          "market": "OTC",
+          "industry": "27",
+          "industryName": "通信網路業",
+          "isEtf": false,
+          "close": 391.0,
+          "change": 35.5,
+          "changePct": 9.99,
+          "volume": 3643346,
+          "value": 1416018318,
+          "volumeRatio5d": 0.82,
+          "attention": 1.49,
+          "attentionRank": 28,
+          "attentionParts": {
+            "volume": 0.18,
+            "move": 0.21
+          }
+        }
+      ]
+    },
+    {
+      "code": "17",
+      "name": "金融保險",
+      "changePct": 1.37,
+      "changePctValueWeighted": 1.25,
+      "valueShare": 5.43,
+      "valueVs5d": 1.59,
+      "upRatio": 0.675,
+      "topStocks": [
+        {
+          "symbol": "2880",
+          "name": "華南金",
+          "market": "TSE",
+          "industry": "17",
+          "industryName": "金融保險",
+          "isEtf": false,
+          "close": 45.3,
+          "change": 3.15,
+          "changePct": 7.47,
+          "volume": 42289824,
+          "value": 1839263885,
+          "volumeRatio5d": 1.46,
+          "attention": 1.46,
+          "attentionRank": 30,
+          "attentionParts": {
+            "volume": 1.2,
+            "move": 0.4
+          }
+        },
+        {
+          "symbol": "5876",
+          "name": "上海商銀",
+          "market": "TSE",
+          "industry": "17",
+          "industryName": "金融保險",
+          "isEtf": false,
+          "close": 53.1,
+          "change": 3.3,
+          "changePct": 6.63,
+          "volume": 27824350,
+          "value": 1446926024,
+          "volumeRatio5d": 1.59,
+          "attention": 1.61,
+          "attentionRank": 21,
+          "attentionParts": {
+            "volume": 1.2,
+            "move": 0.45
+          }
+        },
+        {
+          "symbol": "6016",
+          "name": "康和證",
+          "market": "OTC",
+          "industry": "17",
+          "industryName": "金融保險",
+          "isEtf": false,
+          "close": 17.65,
+          "change": 0.9,
+          "changePct": 5.37,
+          "volume": 1675154,
+          "value": 29163728,
+          "volumeRatio5d": 0.87,
+          "attention": -0.37,
+          "attentionRank": 1151,
+          "attentionParts": {
+            "volume": -0.48,
+            "move": 0.13
+          }
+        }
+      ]
+    },
+    {
+      "code": "26",
+      "name": "光電業",
+      "changePct": 4.9,
+      "changePctValueWeighted": 6.7,
+      "valueShare": 3.91,
+      "valueVs5d": 1.3,
+      "upRatio": 0.8793,
+      "topStocks": [
+        {
+          "symbol": "3149",
+          "name": "正達",
+          "market": "TSE",
+          "industry": "26",
+          "industryName": "光電業",
+          "isEtf": false,
+          "close": 59.4,
+          "change": 5.4,
+          "changePct": 10.0,
+          "volume": 2920305,
+          "value": 170351093,
+          "volumeRatio5d": 0.9,
+          "attention": 0.33,
+          "attentionRank": 235,
+          "attentionParts": {
+            "volume": -0.33,
+            "move": 0.27
+          }
+        },
+        {
+          "symbol": "6234",
+          "name": "高僑",
+          "market": "OTC",
+          "industry": "26",
+          "industryName": "光電業",
+          "isEtf": false,
+          "close": 44.05,
+          "change": 4.0,
+          "changePct": 9.99,
+          "volume": 1717535,
+          "value": 73843001,
+          "volumeRatio5d": 0.75,
+          "attention": 0.13,
+          "attentionRank": 343,
+          "attentionParts": {
+            "volume": -0.33,
+            "move": 0.16
+          }
+        },
+        {
+          "symbol": "2466",
+          "name": "冠西電",
+          "market": "TSE",
+          "industry": "26",
+          "industryName": "光電業",
+          "isEtf": false,
+          "close": 397.5,
+          "change": 36.0,
+          "changePct": 9.96,
+          "volume": 333280,
+          "value": 132478755,
+          "volumeRatio5d": 0.07,
+          "attention": -0.2,
+          "attentionRank": 757,
+          "attentionParts": {
+            "volume": -0.32,
+            "move": 0.15
+          }
+        }
+      ]
+    },
+    {
+      "code": "31",
+      "name": "其他電子業",
+      "changePct": 3.92,
+      "changePctValueWeighted": 6.44,
+      "valueShare": 3.85,
+      "valueVs5d": 1.15,
+      "upRatio": 0.8298,
+      "topStocks": [
+        {
+          "symbol": "2464",
+          "name": "盟立",
+          "market": "TSE",
+          "industry": "31",
+          "industryName": "其他電子業",
+          "isEtf": false,
+          "close": 148.5,
+          "change": 13.5,
+          "changePct": 10.0,
+          "volume": 3627782,
+          "value": 533856102,
+          "volumeRatio5d": 0.91,
+          "attention": 0.28,
+          "attentionRank": 261,
+          "attentionParts": {
+            "volume": -0.39,
+            "move": 0.29
+          }
+        },
+        {
+          "symbol": "2359",
+          "name": "所羅門",
+          "market": "TSE",
+          "industry": "31",
+          "industryName": "其他電子業",
+          "isEtf": false,
+          "close": 82.6,
+          "change": 7.5,
+          "changePct": 9.99,
+          "volume": 1212882,
+          "value": 97214999,
+          "volumeRatio5d": 1.16,
+          "attention": 0.54,
+          "attentionRank": 161,
+          "attentionParts": {
+            "volume": -0.16,
+            "move": 0.3
+          }
+        },
+        {
+          "symbol": "3518",
+          "name": "柏騰",
+          "market": "TSE",
+          "industry": "31",
+          "industryName": "其他電子業",
+          "isEtf": false,
+          "close": 29.2,
+          "change": 2.65,
+          "changePct": 9.98,
+          "volume": 925370,
+          "value": 26760077,
+          "volumeRatio5d": 1.42,
+          "attention": 0.18,
+          "attentionRank": 310,
+          "attentionParts": {
+            "volume": -0.15,
+            "move": 0.34
+          }
+        }
+      ]
+    },
+    {
+      "code": "03",
+      "name": "塑膠工業",
+      "changePct": 1.18,
+      "changePctValueWeighted": 7.14,
+      "valueShare": 2.49,
+      "valueVs5d": 1.26,
+      "upRatio": 0.75,
+      "topStocks": [
+        {
+          "symbol": "1303",
+          "name": "南亞",
+          "market": "TSE",
+          "industry": "03",
+          "industryName": "塑膠工業",
+          "isEtf": false,
+          "close": 259.0,
+          "change": 18.0,
+          "changePct": 7.47,
+          "volume": 98285841,
+          "value": 24990763145,
+          "volumeRatio5d": 1.19,
+          "attention": -0.08,
+          "attentionRank": 543,
+          "attentionParts": {
+            "volume": 0.0,
+            "move": 0.03
+          }
+        },
+        {
+          "symbol": "1326",
+          "name": "台化",
+          "market": "TSE",
+          "industry": "03",
+          "industryName": "塑膠工業",
+          "isEtf": false,
+          "close": 65.6,
+          "change": 3.3,
+          "changePct": 5.3,
+          "volume": 16763090,
+          "value": 1092657147,
+          "volumeRatio5d": 0.94,
+          "attention": -0.62,
+          "attentionRank": 1754,
+          "attentionParts": {
+            "volume": -0.36,
+            "move": 0.02
+          }
+        },
+        {
+          "symbol": "1301",
+          "name": "台塑",
+          "market": "TSE",
+          "industry": "03",
+          "industryName": "塑膠工業",
+          "isEtf": false,
+          "close": 62.5,
+          "change": 2.4,
+          "changePct": 3.99,
+          "volume": 25204025,
+          "value": 1565744052,
+          "volumeRatio5d": 0.92,
+          "attention": -0.56,
+          "attentionRank": 1643,
+          "attentionParts": {
+            "volume": -0.21,
+            "move": -0.01
+          }
+        }
+      ]
+    },
+    {
+      "code": "20",
+      "name": "其他",
+      "changePct": 1.23,
+      "changePctValueWeighted": -0.2,
+      "valueShare": 2.24,
+      "valueVs5d": 3.15,
+      "upRatio": 0.6,
+      "topStocks": [
+        {
+          "symbol": "4556",
+          "name": "旭然",
+          "market": "OTC",
+          "industry": "20",
+          "industryName": "其他",
+          "isEtf": false,
+          "close": 79.2,
+          "change": 7.2,
+          "changePct": 10.0,
+          "volume": 169450,
+          "value": 13224766,
+          "volumeRatio5d": 0.59,
+          "attention": -0.22,
+          "attentionRank": 796,
+          "attentionParts": {
+            "volume": -0.49,
+            "move": 0.26
+          }
+        },
+        {
+          "symbol": "6957",
+          "name": "裕慶-KY",
+          "market": "TSE",
+          "industry": "20",
+          "industryName": "其他",
+          "isEtf": false,
+          "close": 432.0,
+          "change": 39.0,
+          "changePct": 9.92,
+          "volume": 640225,
+          "value": 271767206,
+          "volumeRatio5d": 1.38,
+          "attention": 0.44,
+          "attentionRank": 185,
+          "attentionParts": {
+            "volume": 0.12,
+            "move": 0.32
+          }
+        },
+        {
+          "symbol": "5345",
+          "name": "馥鴻",
+          "market": "OTC",
+          "industry": "20",
+          "industryName": "其他",
+          "isEtf": false,
+          "close": 20.2,
+          "change": 1.8,
+          "changePct": 9.78,
+          "volume": 4168,
+          "value": 84190,
+          "volumeRatio5d": 0.32,
+          "attention": 0.25,
+          "attentionRank": 274,
+          "attentionParts": {
+            "volume": -0.24,
+            "move": 0.49
+          }
+        }
+      ]
+    },
+    {
+      "code": "15",
+      "name": "航運業",
+      "changePct": 1.19,
+      "changePctValueWeighted": 3.21,
+      "valueShare": 2.09,
+      "valueVs5d": 1.57,
+      "upRatio": 0.6765,
+      "topStocks": [
+        {
+          "symbol": "2618",
+          "name": "長榮航",
+          "market": "TSE",
+          "industry": "15",
+          "industryName": "航運業",
+          "isEtf": false,
+          "close": 49.95,
+          "change": 4.5,
+          "changePct": 9.9,
+          "volume": 111623007,
+          "value": 5511021000,
+          "volumeRatio5d": 2.41,
+          "attention": 1.64,
+          "attentionRank": 19,
+          "attentionParts": {
+            "volume": 1.2,
+            "move": 0.6
+          }
+        },
+        {
+          "symbol": "2610",
+          "name": "華航",
+          "market": "TSE",
+          "industry": "15",
+          "industryName": "航運業",
+          "isEtf": false,
+          "close": 22.85,
+          "change": 1.25,
+          "changePct": 5.79,
+          "volume": 54002364,
+          "value": 1227659722,
+          "volumeRatio5d": 1.23,
+          "attention": 0.3,
+          "attentionRank": 252,
+          "attentionParts": {
+            "volume": 0.06,
+            "move": 0.38
+          }
+        },
+        {
+          "symbol": "5603",
+          "name": "陸海",
+          "market": "OTC",
+          "industry": "15",
+          "industryName": "航運業",
+          "isEtf": false,
+          "close": 13.85,
+          "change": 0.75,
+          "changePct": 5.73,
+          "volume": 70987,
+          "value": 937125,
+          "volumeRatio5d": 0.92,
+          "attention": 0.44,
+          "attentionRank": 183,
+          "attentionParts": {
+            "volume": 0.11,
+            "move": 0.34
+          }
+        }
+      ]
+    },
+    {
+      "code": "05",
+      "name": "電機機械",
+      "changePct": 3.73,
+      "changePctValueWeighted": 8.05,
+      "valueShare": 1.27,
+      "valueVs5d": 1.08,
+      "upRatio": 0.83,
+      "topStocks": [
+        {
+          "symbol": "6425",
+          "name": "易發",
+          "market": "OTC",
+          "industry": "05",
+          "industryName": "電機機械",
+          "isEtf": false,
+          "close": 67.2,
+          "change": 6.1,
+          "changePct": 9.98,
+          "volume": 727276,
+          "value": 47506032,
+          "volumeRatio5d": 0.68,
+          "attention": -0.11,
+          "attentionRank": 589,
+          "attentionParts": {
+            "volume": -0.26,
+            "move": 0.19
+          }
+        },
+        {
+          "symbol": "4526",
+          "name": "東台",
+          "market": "TSE",
+          "industry": "05",
+          "industryName": "電機機械",
+          "isEtf": false,
+          "close": 35.3,
+          "change": 3.2,
+          "changePct": 9.97,
+          "volume": 1012377,
+          "value": 35489094,
+          "volumeRatio5d": 0.28,
+          "attention": 0.53,
+          "attentionRank": 163,
+          "attentionParts": {
+            "volume": -0.37,
+            "move": 0.18
+          }
+        },
+        {
+          "symbol": "3162",
+          "name": "精確",
+          "market": "OTC",
+          "industry": "05",
+          "industryName": "電機機械",
+          "isEtf": false,
+          "close": 53.1,
+          "change": 4.8,
+          "changePct": 9.94,
+          "volume": 863719,
+          "value": 45069745,
+          "volumeRatio5d": 0.8,
+          "attention": -0.23,
+          "attentionRank": 817,
+          "attentionParts": {
+            "volume": -0.48,
+            "move": 0.27
+          }
+        }
+      ]
+    },
+    {
+      "code": "08",
+      "name": "玻璃陶瓷",
+      "changePct": 4.15,
+      "changePctValueWeighted": 9.91,
+      "valueShare": 1.15,
+      "valueVs5d": 0.98,
+      "upRatio": 0.6,
+      "topStocks": [
+        {
+          "symbol": "1802",
+          "name": "台玻",
+          "market": "TSE",
+          "industry": "08",
+          "industryName": "玻璃陶瓷",
+          "isEtf": false,
+          "close": 62.0,
+          "change": 5.6,
+          "changePct": 9.93,
+          "volume": 215104869,
+          "value": 12867527913,
+          "volumeRatio5d": 0.98,
+          "attention": -0.12,
+          "attentionRank": 598,
+          "attentionParts": {
+            "volume": 0.02,
+            "move": 0.18
+          }
+        },
+        {
+          "symbol": "1809",
+          "name": "中釉",
+          "market": "TSE",
+          "industry": "08",
+          "industryName": "玻璃陶瓷",
+          "isEtf": false,
+          "close": 33.55,
+          "change": 2.35,
+          "changePct": 7.53,
+          "volume": 1535417,
+          "value": 50754218,
+          "volumeRatio5d": 0.81,
+          "attention": -0.23,
+          "attentionRank": 808,
+          "attentionParts": {
+            "volume": -0.28,
+            "move": 0.1
+          }
+        },
+        {
+          "symbol": "1810",
+          "name": "和成",
+          "market": "TSE",
+          "industry": "08",
+          "industryName": "玻璃陶瓷",
+          "isEtf": false,
+          "close": 18.1,
+          "change": 0.6,
+          "changePct": 3.43,
+          "volume": 704870,
+          "value": 12630575,
+          "volumeRatio5d": 0.63,
+          "attention": -0.27,
+          "attentionRank": 905,
+          "attentionParts": {
+            "volume": -0.29,
+            "move": 0.02
+          }
+        }
+      ]
+    }
+  ],
+  "attentionTop": [
+    {
+      "symbol": "6588",
+      "name": "東典光電",
+      "market": "OTC",
+      "industry": "27",
+      "industryName": "通信網路業",
+      "isEtf": false,
+      "close": 74.0,
+      "change": 6.7,
+      "changePct": 9.96,
+      "volume": 2068451,
+      "value": 146649893,
+      "volumeRatio5d": 5.96,
+      "attention": 2.57,
+      "attentionRank": 1,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.25
+      }
+    },
+    {
+      "symbol": "6285",
+      "name": "啟碁",
+      "market": "TSE",
+      "industry": "27",
+      "industryName": "通信網路業",
+      "isEtf": false,
+      "close": 216.0,
+      "change": 15.0,
+      "changePct": 7.46,
+      "volume": 42947376,
+      "value": 9140930989,
+      "volumeRatio5d": 2.69,
+      "attention": 1.9,
+      "attentionRank": 2,
+      "attentionParts": {
+        "volume": 1.15,
+        "move": 0.07
+      }
+    },
+    {
+      "symbol": "8182",
+      "name": "加高",
+      "market": "OTC",
+      "industry": "28",
+      "industryName": "電子零組件業",
+      "isEtf": false,
+      "close": 29.15,
+      "change": 2.65,
+      "changePct": 10.0,
+      "volume": 1271968,
+      "value": 36317680,
+      "volumeRatio5d": 3.61,
+      "attention": 1.89,
+      "attentionRank": 3,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.29
+      }
+    },
+    {
+      "symbol": "5871",
+      "name": "中租-KY",
+      "market": "TSE",
+      "industry": "20",
+      "industryName": "其他",
+      "isEtf": false,
+      "close": 98.5,
+      "change": -1.2,
+      "changePct": -1.2,
+      "volume": 204311000,
+      "value": 20161530161,
+      "volumeRatio5d": 8.73,
+      "attention": 1.87,
+      "attentionRank": 4,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": -0.09
+      }
+    },
+    {
+      "symbol": "8289",
+      "name": "泰藝",
+      "market": "OTC",
+      "industry": "28",
+      "industryName": "電子零組件業",
+      "isEtf": false,
+      "close": 41.1,
+      "change": 3.7,
+      "changePct": 9.89,
+      "volume": 1249654,
+      "value": 50327642,
+      "volumeRatio5d": 3.23,
+      "attention": 1.84,
+      "attentionRank": 5,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.24
+      }
+    },
+    {
+      "symbol": "3609",
+      "name": "三一東林",
+      "market": "OTC",
+      "industry": "28",
+      "industryName": "電子零組件業",
+      "isEtf": false,
+      "close": 32.45,
+      "change": 2.75,
+      "changePct": 9.26,
+      "volume": 889127,
+      "value": 28110217,
+      "volumeRatio5d": 2.93,
+      "attention": 1.8,
+      "attentionRank": 6,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.6
+      }
+    },
+    {
+      "symbol": "6023",
+      "name": "元大期",
+      "market": "OTC",
+      "industry": "17",
+      "industryName": "金融保險",
+      "isEtf": false,
+      "close": 83.2,
+      "change": 3.4,
+      "changePct": 4.26,
+      "volume": 1396949,
+      "value": 115750574,
+      "volumeRatio5d": 2.61,
+      "attention": 1.8,
+      "attentionRank": 7,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.6
+      }
+    },
+    {
+      "symbol": "6596",
+      "name": "寬宏藝術",
+      "market": "OTC",
+      "industry": "32",
+      "industryName": "文化創意業",
+      "isEtf": false,
+      "close": 102.0,
+      "change": 6.4,
+      "changePct": 6.69,
+      "volume": 1133930,
+      "value": 113959577,
+      "volumeRatio5d": 5.52,
+      "attention": 1.8,
+      "attentionRank": 8,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.6
+      }
+    },
+    {
+      "symbol": "7723",
+      "name": "築間",
+      "market": "OTC",
+      "industry": "16",
+      "industryName": "觀光餐旅",
+      "isEtf": false,
+      "close": 13.8,
+      "change": -1.2,
+      "changePct": -8.0,
+      "volume": 575630,
+      "value": 7877126,
+      "volumeRatio5d": 13.57,
+      "attention": 1.8,
+      "attentionRank": 9,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.6
+      }
+    },
+    {
+      "symbol": "2413",
+      "name": "環科",
+      "market": "TSE",
+      "industry": "28",
+      "industryName": "電子零組件業",
+      "isEtf": false,
+      "close": 59.4,
+      "change": 5.4,
+      "changePct": 10.0,
+      "volume": 49421628,
+      "value": 2786508704,
+      "volumeRatio5d": 7.11,
+      "attention": 1.79,
+      "attentionRank": 10,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.25
+      }
+    },
+    {
+      "symbol": "3221",
+      "name": "台嘉碩",
+      "market": "OTC",
+      "industry": "27",
+      "industryName": "通信網路業",
+      "isEtf": false,
+      "close": 39.6,
+      "change": 3.6,
+      "changePct": 10.0,
+      "volume": 11026906,
+      "value": 423152289,
+      "volumeRatio5d": 8.83,
+      "attention": 1.79,
+      "attentionRank": 11,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.25
+      }
+    },
+    {
+      "symbol": "2015",
+      "name": "豐興",
+      "market": "TSE",
+      "industry": "10",
+      "industryName": "鋼鐵工業",
+      "isEtf": false,
+      "close": 61.6,
+      "change": -1.7,
+      "changePct": -2.69,
+      "volume": 1057957,
+      "value": 65429558,
+      "volumeRatio5d": 4.86,
+      "attention": 1.76,
+      "attentionRank": 12,
+      "attentionParts": {
+        "volume": 1.2,
+        "move": 0.6
+      }
+    }
+  ],
+  "rankings": {
+    "gainers": [
+      {
+        "symbol": "5274",
+        "name": "信驊",
+        "market": "OTC",
+        "industry": "24",
+        "industryName": "半導體業",
+        "isEtf": false,
+        "close": 10560.0,
+        "change": 960.0,
+        "changePct": 10.0,
+        "volume": 406637,
+        "value": 4219881340,
+        "volumeRatio5d": 0.82,
+        "attention": -0.1,
+        "attentionRank": 558,
+        "attentionParts": {
+          "volume": -0.21,
+          "move": 0.26
+        }
+      },
+      {
+        "symbol": "2413",
+        "name": "環科",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 59.4,
+        "change": 5.4,
+        "changePct": 10.0,
+        "volume": 49421628,
+        "value": 2786508704,
+        "volumeRatio5d": 7.11,
+        "attention": 1.79,
+        "attentionRank": 10,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.25
+        }
+      },
+      {
+        "symbol": "2465",
+        "name": "麗臺",
+        "market": "TSE",
+        "industry": "25",
+        "industryName": "電腦及週邊設備業",
+        "isEtf": false,
+        "close": 121.0,
+        "change": 11.0,
+        "changePct": 10.0,
+        "volume": 7168993,
+        "value": 839795067,
+        "volumeRatio5d": 0.8,
+        "attention": 0.24,
+        "attentionRank": 284,
+        "attentionParts": {
+          "volume": -0.22,
+          "move": 0.19
+        }
+      },
+      {
+        "symbol": "2464",
+        "name": "盟立",
+        "market": "TSE",
+        "industry": "31",
+        "industryName": "其他電子業",
+        "isEtf": false,
+        "close": 148.5,
+        "change": 13.5,
+        "changePct": 10.0,
+        "volume": 3627782,
+        "value": 533856102,
+        "volumeRatio5d": 0.91,
+        "attention": 0.28,
+        "attentionRank": 261,
+        "attentionParts": {
+          "volume": -0.39,
+          "move": 0.29
+        }
+      },
+      {
+        "symbol": "3221",
+        "name": "台嘉碩",
+        "market": "OTC",
+        "industry": "27",
+        "industryName": "通信網路業",
+        "isEtf": false,
+        "close": 39.6,
+        "change": 3.6,
+        "changePct": 10.0,
+        "volume": 11026906,
+        "value": 423152289,
+        "volumeRatio5d": 8.83,
+        "attention": 1.79,
+        "attentionRank": 11,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.25
+        }
+      },
+      {
+        "symbol": "6834",
+        "name": "天二科技",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 88.0,
+        "change": 8.0,
+        "changePct": 10.0,
+        "volume": 2407101,
+        "value": 207095857,
+        "volumeRatio5d": 0.9,
+        "attention": 0.39,
+        "attentionRank": 203,
+        "attentionParts": {
+          "volume": -0.23,
+          "move": 0.24
+        }
+      },
+      {
+        "symbol": "3149",
+        "name": "正達",
+        "market": "TSE",
+        "industry": "26",
+        "industryName": "光電業",
+        "isEtf": false,
+        "close": 59.4,
+        "change": 5.4,
+        "changePct": 10.0,
+        "volume": 2920305,
+        "value": 170351093,
+        "volumeRatio5d": 0.9,
+        "attention": 0.33,
+        "attentionRank": 235,
+        "attentionParts": {
+          "volume": -0.33,
+          "move": 0.27
+        }
+      },
+      {
+        "symbol": "3234",
+        "name": "光環",
+        "market": "OTC",
+        "industry": "27",
+        "industryName": "通信網路業",
+        "isEtf": false,
+        "close": 110.0,
+        "change": 10.0,
+        "changePct": 10.0,
+        "volume": 1115485,
+        "value": 122376350,
+        "volumeRatio5d": 0.86,
+        "attention": 1.0,
+        "attentionRank": 89,
+        "attentionParts": {
+          "volume": -0.3,
+          "move": 0.22
+        }
+      },
+      {
+        "symbol": "3236",
+        "name": "千如",
+        "market": "OTC",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 35.2,
+        "change": 3.2,
+        "changePct": 10.0,
+        "volume": 2737533,
+        "value": 93667725,
+        "volumeRatio5d": 1.74,
+        "attention": 1.25,
+        "attentionRank": 52,
+        "attentionParts": {
+          "volume": 0.67,
+          "move": 0.22
+        }
+      },
+      {
+        "symbol": "6751",
+        "name": "智聯服務",
+        "market": "OTC",
+        "industry": "30",
+        "industryName": "資訊服務業",
+        "isEtf": false,
+        "close": 79.2,
+        "change": 7.2,
+        "changePct": 10.0,
+        "volume": 515850,
+        "value": 39538463,
+        "volumeRatio5d": 0.5,
+        "attention": -0.04,
+        "attentionRank": 509,
+        "attentionParts": {
+          "volume": -0.15,
+          "move": 0.15
+        }
+      },
+      {
+        "symbol": "8182",
+        "name": "加高",
+        "market": "OTC",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 29.15,
+        "change": 2.65,
+        "changePct": 10.0,
+        "volume": 1271968,
+        "value": 36317680,
+        "volumeRatio5d": 3.61,
+        "attention": 1.89,
+        "attentionRank": 3,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.29
+        }
+      },
+      {
+        "symbol": "3581",
+        "name": "博磊",
+        "market": "OTC",
+        "industry": "24",
+        "industryName": "半導體業",
+        "isEtf": false,
+        "close": 67.1,
+        "change": 6.1,
+        "changePct": 10.0,
+        "volume": 296418,
+        "value": 19432896,
+        "volumeRatio5d": 0.78,
+        "attention": -0.13,
+        "attentionRank": 614,
+        "attentionParts": {
+          "volume": -0.35,
+          "move": 0.22
+        }
+      }
+    ],
+    "losers": [
+      {
+        "symbol": "7827",
+        "name": "漢康-KY創",
+        "market": "TSE",
+        "industry": "22",
+        "industryName": "生技醫療業",
+        "isEtf": false,
+        "close": 60.6,
+        "change": -6.7,
+        "changePct": -9.96,
+        "volume": 395228,
+        "value": 24615488,
+        "volumeRatio5d": 0.43,
+        "attention": 0.27,
+        "attentionRank": 263,
+        "attentionParts": {
+          "volume": 0.03,
+          "move": 0.29
+        }
+      },
+      {
+        "symbol": "1538",
+        "name": "正峰",
+        "market": "TSE",
+        "industry": "05",
+        "industryName": "電機機械",
+        "isEtf": false,
+        "close": 5.81,
+        "change": -0.58,
+        "changePct": -9.08,
+        "volume": 7296,
+        "value": 42349,
+        "volumeRatio5d": 1.18,
+        "attention": 0.61,
+        "attentionRank": 147,
+        "attentionParts": {
+          "volume": 0.03,
+          "move": 0.58
+        }
+      },
+      {
+        "symbol": "3073",
+        "name": "天方能源",
+        "market": "OTC",
+        "industry": "35",
+        "industryName": "綠能環保",
+        "isEtf": false,
+        "close": 18.15,
+        "change": -1.8,
+        "changePct": -9.02,
+        "volume": 172723,
+        "value": 3173272,
+        "volumeRatio5d": 3.85,
+        "attention": 1.52,
+        "attentionRank": 26,
+        "attentionParts": {
+          "volume": 1.13,
+          "move": 0.39
+        }
+      },
+      {
+        "symbol": "6624",
+        "name": "萬年清",
+        "market": "OTC",
+        "industry": "35",
+        "industryName": "綠能環保",
+        "isEtf": false,
+        "close": 34.3,
+        "change": -3.4,
+        "changePct": -9.02,
+        "volume": 9030,
+        "value": 323233,
+        "volumeRatio5d": 1.71,
+        "attention": 0.72,
+        "attentionRank": 126,
+        "attentionParts": {
+          "volume": 0.12,
+          "move": 0.6
+        }
+      },
+      {
+        "symbol": "9928",
+        "name": "中視",
+        "market": "TSE",
+        "industry": "20",
+        "industryName": "其他",
+        "isEtf": false,
+        "close": 14.25,
+        "change": -1.4,
+        "changePct": -8.95,
+        "volume": 359937,
+        "value": 5223697,
+        "volumeRatio5d": 3.75,
+        "attention": 1.63,
+        "attentionRank": 20,
+        "attentionParts": {
+          "volume": 1.03,
+          "move": 0.6
+        }
+      },
+      {
+        "symbol": "3632",
+        "name": "研勤",
+        "market": "OTC",
+        "industry": "27",
+        "industryName": "通信網路業",
+        "isEtf": false,
+        "close": 10.15,
+        "change": -0.9,
+        "changePct": -8.14,
+        "volume": 6455,
+        "value": 68154,
+        "volumeRatio5d": 0.98,
+        "attention": 0.12,
+        "attentionRank": 348,
+        "attentionParts": {
+          "volume": -0.14,
+          "move": 0.26
+        }
+      },
+      {
+        "symbol": "7723",
+        "name": "築間",
+        "market": "OTC",
+        "industry": "16",
+        "industryName": "觀光餐旅",
+        "isEtf": false,
+        "close": 13.8,
+        "change": -1.2,
+        "changePct": -8.0,
+        "volume": 575630,
+        "value": 7877126,
+        "volumeRatio5d": 13.57,
+        "attention": 1.8,
+        "attentionRank": 9,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.6
+        }
+      },
+      {
+        "symbol": "2314",
+        "name": "台揚",
+        "market": "TSE",
+        "industry": "27",
+        "industryName": "通信網路業",
+        "isEtf": false,
+        "close": 1.78,
+        "change": -0.13,
+        "changePct": -6.81,
+        "volume": 4481811,
+        "value": 7951889,
+        "volumeRatio5d": 6.41,
+        "attention": 1.19,
+        "attentionRank": 60,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.01
+        }
+      },
+      {
+        "symbol": "3625",
+        "name": "西勝",
+        "market": "OTC",
+        "industry": "25",
+        "industryName": "電腦及週邊設備業",
+        "isEtf": false,
+        "close": 12.0,
+        "change": -0.8,
+        "changePct": -6.25,
+        "volume": 55301,
+        "value": 664333,
+        "volumeRatio5d": 1.16,
+        "attention": 0.14,
+        "attentionRank": 332,
+        "attentionParts": {
+          "volume": 0.06,
+          "move": 0.09
+        }
+      },
+      {
+        "symbol": "8087",
+        "name": "麗升能源",
+        "market": "OTC",
+        "industry": "35",
+        "industryName": "綠能環保",
+        "isEtf": false,
+        "close": 16.8,
+        "change": -1.1,
+        "changePct": -6.15,
+        "volume": 39476,
+        "value": 669581,
+        "volumeRatio5d": 2.31,
+        "attention": 0.11,
+        "attentionRank": 359,
+        "attentionParts": {
+          "volume": 0.02,
+          "move": 0.11
+        }
+      },
+      {
+        "symbol": "3018",
+        "name": "隆銘綠能",
+        "market": "TSE",
+        "industry": "31",
+        "industryName": "其他電子業",
+        "isEtf": false,
+        "close": 7.56,
+        "change": -0.49,
+        "changePct": -6.09,
+        "volume": 34285,
+        "value": 259102,
+        "volumeRatio5d": 1.43,
+        "attention": 0.22,
+        "attentionRank": 291,
+        "attentionParts": {
+          "volume": 0.03,
+          "move": 0.19
+        }
+      },
+      {
+        "symbol": "8067",
+        "name": "志旭",
+        "market": "OTC",
+        "industry": "29",
+        "industryName": "電子通路業",
+        "isEtf": false,
+        "close": 11.85,
+        "change": -0.75,
+        "changePct": -5.95,
+        "volume": 27167,
+        "value": 322553,
+        "volumeRatio5d": 1.77,
+        "attention": 0.21,
+        "attentionRank": 301,
+        "attentionParts": {
+          "volume": 0.08,
+          "move": 0.12
+        }
+      }
+    ],
+    "value": [
+      {
+        "symbol": "2330",
+        "name": "台積電",
+        "market": "TSE",
+        "industry": "24",
+        "industryName": "半導體業",
+        "isEtf": false,
+        "close": 2280.0,
+        "change": 100.0,
+        "changePct": 4.59,
+        "volume": 67300182,
+        "value": 152485849836,
+        "volumeRatio5d": 1.32,
+        "attention": 0.67,
+        "attentionRank": 135,
+        "attentionParts": {
+          "volume": 0.28,
+          "move": 0.15
+        }
+      },
+      {
+        "symbol": "2454",
+        "name": "聯發科",
+        "market": "TSE",
+        "industry": "24",
+        "industryName": "半導體業",
+        "isEtf": false,
+        "close": 3995.0,
+        "change": 315.0,
+        "changePct": 8.56,
+        "volume": 14201040,
+        "value": 55855164575,
+        "volumeRatio5d": 1.04,
+        "attention": -0.04,
+        "attentionRank": 504,
+        "attentionParts": {
+          "volume": -0.07,
+          "move": 0.19
+        }
+      },
+      {
+        "symbol": "6274",
+        "name": "台燿",
+        "market": "OTC",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 800.0,
+        "change": 41.0,
+        "changePct": 5.4,
+        "volume": 47770486,
+        "value": 38093754589,
+        "volumeRatio5d": 3.1,
+        "attention": 1.74,
+        "attentionRank": 14,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.1
+        }
+      },
+      {
+        "symbol": "8046",
+        "name": "南電",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 747.0,
+        "change": 34.0,
+        "changePct": 4.77,
+        "volume": 44375891,
+        "value": 33296531148,
+        "volumeRatio5d": 2.93,
+        "attention": 1.21,
+        "attentionRank": 57,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.13
+        }
+      },
+      {
+        "symbol": "2308",
+        "name": "台達電",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 1165.0,
+        "change": 40.0,
+        "changePct": 3.56,
+        "volume": 23431432,
+        "value": 27453792385,
+        "volumeRatio5d": 1.07,
+        "attention": 0.31,
+        "attentionRank": 242,
+        "attentionParts": {
+          "volume": 0.1,
+          "move": -0.12
+        }
+      },
+      {
+        "symbol": "1303",
+        "name": "南亞",
+        "market": "TSE",
+        "industry": "03",
+        "industryName": "塑膠工業",
+        "isEtf": false,
+        "close": 259.0,
+        "change": 18.0,
+        "changePct": 7.47,
+        "volume": 98285841,
+        "value": 24990763145,
+        "volumeRatio5d": 1.19,
+        "attention": -0.08,
+        "attentionRank": 543,
+        "attentionParts": {
+          "volume": 0.0,
+          "move": 0.03
+        }
+      },
+      {
+        "symbol": "2383",
+        "name": "台光電",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 3965.0,
+        "change": 360.0,
+        "changePct": 9.99,
+        "volume": 5235702,
+        "value": 20290720200,
+        "volumeRatio5d": 0.85,
+        "attention": 1.46,
+        "attentionRank": 29,
+        "attentionParts": {
+          "volume": 0.05,
+          "move": 0.22
+        }
+      },
+      {
+        "symbol": "5871",
+        "name": "中租-KY",
+        "market": "TSE",
+        "industry": "20",
+        "industryName": "其他",
+        "isEtf": false,
+        "close": 98.5,
+        "change": -1.2,
+        "changePct": -1.2,
+        "volume": 204311000,
+        "value": 20161530161,
+        "volumeRatio5d": 8.73,
+        "attention": 1.87,
+        "attentionRank": 4,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.09
+        }
+      },
+      {
+        "symbol": "2327",
+        "name": "國巨*",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 373.0,
+        "change": 29.0,
+        "changePct": 8.43,
+        "volume": 53835446,
+        "value": 19699339530,
+        "volumeRatio5d": 1.4,
+        "attention": 0.56,
+        "attentionRank": 155,
+        "attentionParts": {
+          "volume": 0.17,
+          "move": 0.15
+        }
+      },
+      {
+        "symbol": "3037",
+        "name": "欣興",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 710.0,
+        "change": 64.0,
+        "changePct": 9.91,
+        "volume": 26791545,
+        "value": 18902357728,
+        "volumeRatio5d": 0.83,
+        "attention": 0.37,
+        "attentionRank": 211,
+        "attentionParts": {
+          "volume": -0.12,
+          "move": 0.19
+        }
+      },
+      {
+        "symbol": "3711",
+        "name": "日月光投控",
+        "market": "TSE",
+        "industry": "24",
+        "industryName": "半導體業",
+        "isEtf": false,
+        "close": 563.0,
+        "change": 49.0,
+        "changePct": 9.53,
+        "volume": 32465745,
+        "value": 18113621080,
+        "volumeRatio5d": 1.26,
+        "attention": 0.31,
+        "attentionRank": 245,
+        "attentionParts": {
+          "volume": 0.21,
+          "move": 0.26
+        }
+      },
+      {
+        "symbol": "2317",
+        "name": "鴻海",
+        "market": "TSE",
+        "industry": "31",
+        "industryName": "其他電子業",
+        "isEtf": false,
+        "close": 227.5,
+        "change": 8.5,
+        "changePct": 3.88,
+        "volume": 73662671,
+        "value": 16602549257,
+        "volumeRatio5d": 1.3,
+        "attention": 0.11,
+        "attentionRank": 358,
+        "attentionParts": {
+          "volume": 0.4,
+          "move": 0.04
+        }
+      }
+    ],
+    "volumeSurge": [
+      {
+        "symbol": "3541",
+        "name": "西柏",
+        "market": "OTC",
+        "industry": "31",
+        "industryName": "其他電子業",
+        "isEtf": false,
+        "close": 20.3,
+        "change": 0.75,
+        "changePct": 3.84,
+        "volume": 646535,
+        "value": 13078893,
+        "volumeRatio5d": 36.8,
+        "attention": 1.35,
+        "attentionRank": 40,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.15
+        }
+      },
+      {
+        "symbol": "2905",
+        "name": "三商",
+        "market": "TSE",
+        "industry": "18",
+        "industryName": "貿易百貨",
+        "isEtf": false,
+        "close": 13.0,
+        "change": -0.15,
+        "changePct": -1.14,
+        "volume": 15708695,
+        "value": 204254523,
+        "volumeRatio5d": 14.94,
+        "attention": 1.0,
+        "attentionRank": 88,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.2
+        }
+      },
+      {
+        "symbol": "7723",
+        "name": "築間",
+        "market": "OTC",
+        "industry": "16",
+        "industryName": "觀光餐旅",
+        "isEtf": false,
+        "close": 13.8,
+        "change": -1.2,
+        "changePct": -8.0,
+        "volume": 575630,
+        "value": 7877126,
+        "volumeRatio5d": 13.57,
+        "attention": 1.8,
+        "attentionRank": 9,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.6
+        }
+      },
+      {
+        "symbol": "6803",
+        "name": "崑鼎",
+        "market": "OTC",
+        "industry": "35",
+        "industryName": "綠能環保",
+        "isEtf": false,
+        "close": 243.5,
+        "change": -9.5,
+        "changePct": -3.75,
+        "volume": 952488,
+        "value": 232269604,
+        "volumeRatio5d": 11.56,
+        "attention": 1.73,
+        "attentionRank": 16,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.53
+        }
+      },
+      {
+        "symbol": "6210",
+        "name": "慶生",
+        "market": "OTC",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 18.8,
+        "change": 0.4,
+        "changePct": 2.17,
+        "volume": 56954,
+        "value": 1083174,
+        "volumeRatio5d": 10.19,
+        "attention": 1.42,
+        "attentionRank": 36,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.22
+        }
+      },
+      {
+        "symbol": "4506",
+        "name": "崇友",
+        "market": "OTC",
+        "industry": "05",
+        "industryName": "電機機械",
+        "isEtf": false,
+        "close": 108.0,
+        "change": -1.5,
+        "changePct": -1.37,
+        "volume": 772416,
+        "value": 83526358,
+        "volumeRatio5d": 9.21,
+        "attention": 1.25,
+        "attentionRank": 54,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.05
+        }
+      },
+      {
+        "symbol": "3533",
+        "name": "嘉澤",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 1575.0,
+        "change": 15.0,
+        "changePct": 0.96,
+        "volume": 8980674,
+        "value": 14162550880,
+        "volumeRatio5d": 9.15,
+        "attention": 1.27,
+        "attentionRank": 50,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.29
+        }
+      },
+      {
+        "symbol": "3221",
+        "name": "台嘉碩",
+        "market": "OTC",
+        "industry": "27",
+        "industryName": "通信網路業",
+        "isEtf": false,
+        "close": 39.6,
+        "change": 3.6,
+        "changePct": 10.0,
+        "volume": 11026906,
+        "value": 423152289,
+        "volumeRatio5d": 8.83,
+        "attention": 1.79,
+        "attentionRank": 11,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.25
+        }
+      },
+      {
+        "symbol": "5871",
+        "name": "中租-KY",
+        "market": "TSE",
+        "industry": "20",
+        "industryName": "其他",
+        "isEtf": false,
+        "close": 98.5,
+        "change": -1.2,
+        "changePct": -1.2,
+        "volume": 204311000,
+        "value": 20161530161,
+        "volumeRatio5d": 8.73,
+        "attention": 1.87,
+        "attentionRank": 4,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.09
+        }
+      },
+      {
+        "symbol": "6881",
+        "name": "潤德",
+        "market": "OTC",
+        "industry": "20",
+        "industryName": "其他",
+        "isEtf": false,
+        "close": 216.0,
+        "change": -3.0,
+        "changePct": -1.37,
+        "volume": 62128,
+        "value": 13462435,
+        "volumeRatio5d": 8.15,
+        "attention": 1.2,
+        "attentionRank": 58,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.0
+        }
+      },
+      {
+        "symbol": "1723",
+        "name": "中碳",
+        "market": "TSE",
+        "industry": "21",
+        "industryName": "化學工業",
+        "isEtf": false,
+        "close": 66.8,
+        "change": -1.0,
+        "changePct": -1.47,
+        "volume": 4392068,
+        "value": 293614542,
+        "volumeRatio5d": 8.06,
+        "attention": 1.12,
+        "attentionRank": 65,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": -0.08
+        }
+      },
+      {
+        "symbol": "2413",
+        "name": "環科",
+        "market": "TSE",
+        "industry": "28",
+        "industryName": "電子零組件業",
+        "isEtf": false,
+        "close": 59.4,
+        "change": 5.4,
+        "changePct": 10.0,
+        "volume": 49421628,
+        "value": 2786508704,
+        "volumeRatio5d": 7.11,
+        "attention": 1.79,
+        "attentionRank": 10,
+        "attentionParts": {
+          "volume": 1.2,
+          "move": 0.25
+        }
+      }
+    ],
+    "etf": [
+      {
+        "symbol": "0050",
+        "name": "元大台灣50",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 96.9,
+        "change": 4.5,
+        "changePct": 4.87,
+        "volume": 182808808,
+        "value": 17527312760,
+        "volumeRatio5d": 0.66,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00631L",
+        "name": "元大台灣50正2",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 27.73,
+        "change": 2.33,
+        "changePct": 9.17,
+        "volume": 583098616,
+        "value": 15856111015,
+        "volumeRatio5d": 0.78,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00981A",
+        "name": "主動統一台股增長",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 23.04,
+        "change": 1.46,
+        "changePct": 6.77,
+        "volume": 474763361,
+        "value": 10751090584,
+        "volumeRatio5d": 0.5,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00406A",
+        "name": "主動中信台灣收益",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 7.04,
+        "change": 0.42,
+        "changePct": 6.34,
+        "volume": 847500215,
+        "value": 5900639001,
+        "volumeRatio5d": 0.72,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00632R",
+        "name": "元大台灣50反1",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 10.74,
+        "change": -0.51,
+        "changePct": -4.53,
+        "volume": 432044563,
+        "value": 4686981456,
+        "volumeRatio5d": 1.12,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00685L",
+        "name": "群益臺灣加權正2",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 8.91,
+        "change": 0.73,
+        "changePct": 8.92,
+        "volume": 531702158,
+        "value": 4661406841,
+        "volumeRatio5d": 0.8,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00991A",
+        "name": "主動復華未來50",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 13.25,
+        "change": 0.93,
+        "changePct": 7.55,
+        "volume": 191531741,
+        "value": 2490085252,
+        "volumeRatio5d": 0.42,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "0056",
+        "name": "元大高股息",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 48.19,
+        "change": 1.22,
+        "changePct": 2.6,
+        "volume": 44703517,
+        "value": 2149110694,
+        "volumeRatio5d": 0.55,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00919",
+        "name": "群益台灣精選高息",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 28.92,
+        "change": 0.2,
+        "changePct": 0.7,
+        "volume": 69282363,
+        "value": 2008622219,
+        "volumeRatio5d": 0.6,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "009816",
+        "name": "凱基台灣TOP50",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 14.21,
+        "change": 0.54,
+        "changePct": 3.95,
+        "volume": 124696708,
+        "value": 1761086536,
+        "volumeRatio5d": 0.74,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "0052",
+        "name": "富邦科技",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 56.0,
+        "change": 2.55,
+        "changePct": 4.77,
+        "volume": 28143312,
+        "value": 1562276987,
+        "volumeRatio5d": 0.99,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      },
+      {
+        "symbol": "00403A",
+        "name": "主動統一升級50",
+        "market": "TSE",
+        "industry": "00",
+        "industryName": "ETF",
+        "isEtf": true,
+        "close": 8.32,
+        "change": 0.47,
+        "changePct": 5.99,
+        "volume": 183709481,
+        "value": 1511162215,
+        "volumeRatio5d": 0.39,
+        "attention": null,
+        "attentionRank": null,
+        "attentionParts": null
+      }
+    ]
+  },
+  "announcements": {
+    "total": 220,
+    "items": [
+      {
+        "id": "6589-20261130-232027",
+        "symbol": "6589",
+        "name": "台康生技",
+        "date": "2026-11-30",
+        "time": "23:20:27",
+        "subject": "本公司授權夥伴Sandoz已向埃及藥品管理局(EDA) 提交生物相似藥EG12014(trastuzumab biosimilar)150mg與420mg 凍晶注射劑劑型產品上市許可申請",
+        "path": "/stocks/6589/announcements/6589-20261130-232027"
+      },
+      {
+        "id": "2889-20261130-222008",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:20:08",
+        "subject": "代子公司國票綜合證券公告獨立董事對第十三屆董事會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-222008"
+      },
+      {
+        "id": "2889-20261130-221931",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:19:31",
+        "subject": "代子公司國票綜合證券公告獨立董事對第十三屆董事會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221931"
+      },
+      {
+        "id": "2889-20261130-221850",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:18:50",
+        "subject": "代子公司國票綜合證券公告獨立董事對第十三屆董事會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221850"
+      },
+      {
+        "id": "2889-20261130-221826",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:18:26",
+        "subject": "代子公司國票綜合證券公告獨立董事對第十三屆董事會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221826"
+      },
+      {
+        "id": "2889-20261130-221759",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:17:59",
+        "subject": "代子公司國票綜合證券公告獨立董事對第五屆審計委員會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221759"
+      },
+      {
+        "id": "2889-20261130-221727",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:17:27",
+        "subject": "代子公司國票綜合證券公告獨立董事對第五屆審計委員會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221727"
+      },
+      {
+        "id": "2889-20261130-221701",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:17:01",
+        "subject": "代子公司國票綜合證券公告獨立董事對第五屆審計委員會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221701"
+      },
+      {
+        "id": "2889-20261130-221625",
+        "symbol": "2889",
+        "name": "國票金",
+        "date": "2026-11-30",
+        "time": "22:16:25",
+        "subject": "代子公司國票綜合證券公告獨立董事對第五屆審計委員會 第六次會議討論案表示反對",
+        "path": "/stocks/2889/announcements/2889-20261130-221625"
+      },
+      {
+        "id": "3176-20261130-215607",
+        "symbol": "3176",
+        "name": "基亞",
+        "date": "2026-11-30",
+        "time": "21:56:07",
+        "subject": "代重要子公司Medic Vision AI Limited公告簽署 眼科藥品製造合作暨技術移轉條件書",
+        "path": "/stocks/3176/announcements/3176-20261130-215607"
+      }
+    ]
+  },
+  "aiSummary": {
+    "status": "ready",
+    "sections": [
+      {
+        "title": "整體",
+        "text": "整體：fixture 內容。"
+      },
+      {
+        "title": "產業",
+        "text": "產業：fixture 內容。"
+      },
+      {
+        "title": "關注焦點",
+        "text": "關注焦點：fixture 內容。"
+      },
+      {
+        "title": "留意事項",
+        "text": "留意事項：fixture 內容。"
+      }
+    ]
+  },
+  "degraded": {
+    "news": false,
+    "staleSources": []
+  },
+  "news": [
+    {
+      "newsId": "1001",
+      "title": "市場新聞標題 A",
+      "url": "https://tw.news.yahoo.com/e2e-1001.html",
+      "publishedAt": "2026-11-30T17:39:40+08:00",
+      "source": "Yahoo股市"
+    },
+    {
+      "newsId": "1002",
+      "title": "市場新聞標題 B",
+      "url": "https://tw.news.yahoo.com/e2e-1002.html",
+      "publishedAt": "2026-11-30T16:10:00+08:00",
+      "source": "Yahoo股市"
+    }
+  ]
+}

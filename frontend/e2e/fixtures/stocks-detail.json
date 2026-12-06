@@ -1,0 +1,210 @@
+{
+  "2330": {
+    "asOf": "2026-11-30",
+    "symbol": "2330",
+    "name": "台積電",
+    "market": "TSE",
+    "industry": "24",
+    "industryName": "半導體業",
+    "isEtf": false,
+    "close": 2280.0,
+    "change": 100.0,
+    "changePct": 4.59,
+    "volume": 67300182,
+    "value": 152485849836,
+    "volumeRatio5d": 1.32,
+    "attention": 0.67,
+    "attentionRank": 135,
+    "attentionParts": {
+      "volume": 0.28,
+      "move": 0.15
+    },
+    "matchedPresets": ["revenue_growth"],
+    "open": 2225.0,
+    "high": 2295.0,
+    "low": 2205.0,
+    "ma5": 2197.0,
+    "ma20": 2210.5,
+    "ma60": 2370.75,
+    "ma20GapPct": 3.14,
+    "ma60GapPct": -3.83,
+    "rsi14": 52.02,
+    "high52w": 2590,
+    "low52w": 1410,
+    "pe": 23.21,
+    "dividendYield": 0.96,
+    "pb": 8.45,
+    "revenueYoyPct": 59.71,
+    "revenueMonth": "2026-10",
+    "attentionLevel": "和近 20 日相近",
+    "news": [
+      {
+        "newsId": "6676089",
+        "title": "台積電相關新聞 1",
+        "url": "https://tw.news.yahoo.com/e2e-6676089.html",
+        "publishedAt": "2026-11-30T20:32:37+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6675673",
+        "title": "台積電相關新聞 2",
+        "url": "https://tw.news.yahoo.com/e2e-6675673.html",
+        "publishedAt": "2026-11-30T17:46:18+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6675663",
+        "title": "台積電相關新聞 3",
+        "url": "https://tw.news.yahoo.com/e2e-6675663.html",
+        "publishedAt": "2026-11-30T17:39:40+08:00",
+        "source": "Yahoo股市"
+      }
+    ],
+    "announcements": []
+  },
+  "2317": {
+    "asOf": "2026-11-30",
+    "symbol": "2317",
+    "name": "鴻海",
+    "market": "TSE",
+    "industry": "31",
+    "industryName": "其他電子業",
+    "isEtf": false,
+    "close": 227.5,
+    "change": 8.5,
+    "changePct": 3.88,
+    "volume": 73662671,
+    "value": 16602549257,
+    "volumeRatio5d": 1.3,
+    "attention": 0.11,
+    "attentionRank": 358,
+    "attentionParts": {
+      "volume": 0.4,
+      "move": 0.04
+    },
+    "matchedPresets": ["revenue_growth"],
+    "open": 225.0,
+    "high": 227.5,
+    "low": 219.5,
+    "ma5": 219.2,
+    "ma20": 226.97,
+    "ma60": 241.84,
+    "ma20GapPct": 0.23,
+    "ma60GapPct": -5.93,
+    "rsi14": 49.15,
+    "high52w": 314,
+    "low52w": 187.5,
+    "pe": 13.76,
+    "dividendYield": 3.15,
+    "pb": 1.62,
+    "revenueYoyPct": 45.73,
+    "revenueMonth": "2026-10",
+    "attentionLevel": "和近 20 日相近",
+    "news": [
+      {
+        "newsId": "6675663",
+        "title": "鴻海相關新聞 1",
+        "url": "https://tw.news.yahoo.com/e2e-6675663.html",
+        "publishedAt": "2026-11-30T17:39:40+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6675503",
+        "title": "鴻海相關新聞 2",
+        "url": "https://tw.news.yahoo.com/e2e-6675503.html",
+        "publishedAt": "2026-11-30T14:57:54+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6674396",
+        "title": "鴻海相關新聞 3",
+        "url": "https://tw.news.yahoo.com/e2e-6674396.html",
+        "publishedAt": "2026-11-28T18:10:05+08:00",
+        "source": "Yahoo股市"
+      }
+    ],
+    "announcements": [
+      {
+        "id": "2317-20261130-172426",
+        "symbol": "2317",
+        "name": "鴻海",
+        "date": "2026-11-30",
+        "time": "17:24:26",
+        "subject": "公告本公司參與投資人說明會",
+        "path": "/stocks/2317/announcements/2317-20261130-172426"
+      },
+      {
+        "id": "2317-20261130-172414",
+        "symbol": "2317",
+        "name": "鴻海",
+        "date": "2026-11-30",
+        "time": "17:24:14",
+        "subject": "公告本公司參與投資人說明會",
+        "path": "/stocks/2317/announcements/2317-20261130-172414"
+      }
+    ]
+  },
+  "2454": {
+    "asOf": "2026-11-30",
+    "symbol": "2454",
+    "name": "聯發科",
+    "market": "TSE",
+    "industry": "24",
+    "industryName": "半導體業",
+    "isEtf": false,
+    "close": 3995.0,
+    "change": 315.0,
+    "changePct": 8.56,
+    "volume": 14201040,
+    "value": 55855164575,
+    "volumeRatio5d": 1.04,
+    "attention": -0.04,
+    "attentionRank": 504,
+    "attentionParts": {
+      "volume": -0.07,
+      "move": 0.19
+    },
+    "matchedPresets": [],
+    "open": 3880.0,
+    "high": 4025.0,
+    "low": 3805.0,
+    "ma5": 3815.0,
+    "ma20": 3758.0,
+    "ma60": 4288.92,
+    "ma20GapPct": 6.31,
+    "ma60GapPct": -6.85,
+    "rsi14": 51.85,
+    "high52w": 5480,
+    "low52w": 1380,
+    "pe": 64.26,
+    "dividendYield": 1.34,
+    "pb": 13.71,
+    "revenueYoyPct": 5.77,
+    "revenueMonth": "2026-10",
+    "attentionLevel": "和近 20 日相近",
+    "news": [
+      {
+        "newsId": "6675673",
+        "title": "聯發科相關新聞 1",
+        "url": "https://tw.news.yahoo.com/e2e-6675673.html",
+        "publishedAt": "2026-11-30T17:46:18+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6675663",
+        "title": "聯發科相關新聞 2",
+        "url": "https://tw.news.yahoo.com/e2e-6675663.html",
+        "publishedAt": "2026-11-30T17:39:40+08:00",
+        "source": "Yahoo股市"
+      },
+      {
+        "newsId": "6675299",
+        "title": "聯發科相關新聞 3",
+        "url": "https://tw.news.yahoo.com/e2e-6675299.html",
+        "publishedAt": "2026-11-30T11:34:27+08:00",
+        "source": "Yahoo股市"
+      }
+    ],
+    "announcements": []
+  }
+}

@@ -1,0 +1,261 @@
+{
+  "fields": [
+    {
+      "field": "close",
+      "label": "收盤價",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "元"
+    },
+    {
+      "field": "change_pct",
+      "label": "漲跌幅",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "%"
+    },
+    {
+      "field": "volume",
+      "label": "成交量",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "張"
+    },
+    {
+      "field": "value",
+      "label": "成交值",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "億元"
+    },
+    {
+      "field": "volume_ratio_5d",
+      "label": "量比（5 日）",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "倍"
+    },
+    {
+      "field": "attention",
+      "label": "關注度",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="]
+    },
+    {
+      "field": "rsi14",
+      "label": "RSI14",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="]
+    },
+    {
+      "field": "ma20_gap_pct",
+      "label": "距 MA20",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "%"
+    },
+    {
+      "field": "ma60_gap_pct",
+      "label": "距 MA60",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "%"
+    },
+    {
+      "field": "pe",
+      "label": "本益比",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "倍"
+    },
+    {
+      "field": "dividend_yield",
+      "label": "殖利率",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "%"
+    },
+    {
+      "field": "pb",
+      "label": "淨值比",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "倍"
+    },
+    {
+      "field": "revenue_yoy_pct",
+      "label": "月營收年增",
+      "type": "number",
+      "ops": [">", ">=", "<", "<=", "==", "!="],
+      "unit": "%"
+    },
+    {
+      "field": "cross_above_ma20",
+      "label": "突破月線（MA20）",
+      "type": "boolean",
+      "ops": ["==", "!="]
+    },
+    {
+      "field": "cross_above_ma60",
+      "label": "突破季線（MA60）",
+      "type": "boolean",
+      "ops": ["==", "!="]
+    },
+    {
+      "field": "is_new_high_52w",
+      "label": "52 週新高",
+      "type": "boolean",
+      "ops": ["==", "!="]
+    }
+  ],
+  "presets": [
+    {
+      "id": "volume_surge_red",
+      "name": "爆量長紅",
+      "tag": "熱門",
+      "description": "量比 ≥ 2・漲幅 ≥ 3%",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "volume_ratio_5d",
+            "op": ">=",
+            "value": 2
+          },
+          {
+            "field": "change_pct",
+            "op": ">=",
+            "value": 3
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    },
+    {
+      "id": "break_ma60",
+      "name": "突破季線",
+      "tag": "趨勢",
+      "description": "收盤突破 MA60",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "cross_above_ma60",
+            "op": "==",
+            "value": true
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    },
+    {
+      "id": "new_high_52w",
+      "name": "52 週新高",
+      "tag": "動能",
+      "description": "收盤創近一年新高",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "is_new_high_52w",
+            "op": "==",
+            "value": true
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    },
+    {
+      "id": "rsi_oversold",
+      "name": "RSI 超賣",
+      "tag": "反轉",
+      "description": "RSI14 ≤ 30",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "rsi14",
+            "op": "<=",
+            "value": 30
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    },
+    {
+      "id": "high_yield",
+      "name": "高殖利率",
+      "tag": "價值",
+      "description": "殖利率 ≥ 5%・PE > 0",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "dividend_yield",
+            "op": ">=",
+            "value": 5
+          },
+          {
+            "field": "pe",
+            "op": ">",
+            "value": 0
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    },
+    {
+      "id": "revenue_growth",
+      "name": "營收成長",
+      "tag": "基本面",
+      "description": "月營收年增 ≥ 20%",
+      "filter": {
+        "market": ["TSE", "OTC"],
+        "industry": [],
+        "includeEtf": false,
+        "conditions": [
+          {
+            "field": "revenue_yoy_pct",
+            "op": ">=",
+            "value": 20
+          }
+        ],
+        "sort": {
+          "field": "attention",
+          "dir": "desc"
+        },
+        "limit": 200
+      }
+    }
+  ]
+}

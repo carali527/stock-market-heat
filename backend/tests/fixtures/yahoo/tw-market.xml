@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0"><channel><title>Yahoo股市 - 最新新聞</title><link>https://tw.stock.yahoo.com/</link>
+<item><title>測試新聞標題 A</title><link>https://tw.news.yahoo.com/test-a.html</link><pubDate>Sun, 06 Dec 2026 04:55:22 GMT</pubDate><description>內文不應被保存</description></item>
+<item><title>測試新聞標題 B</title><link>https://tw.news.yahoo.com/test-b.html</link><pubDate>Sun, 06 Dec 2026 04:26:00 GMT</pubDate><description>內文不應被保存</description></item>
+<item><title>測試新聞標題 A 重複</title><link>https://tw.news.yahoo.com/test-a.html</link><pubDate>Sun, 06 Dec 2026 04:55:22 GMT</pubDate></item>
+</channel></rss>

@@ -1,0 +1,25 @@
+[
+  { "symbol": "0050", "name": "元大台灣50", "market": "TSE", "industry": "00", "industryName": "ETF", "isEtf": true },
+  {
+    "symbol": "00631L",
+    "name": "元大台灣50正2",
+    "market": "TSE",
+    "industry": "00",
+    "industryName": "ETF",
+    "isEtf": true
+  },
+  { "symbol": "1101", "name": "台泥", "market": "TSE", "industry": "01", "industryName": "水泥工業", "isEtf": false },
+  { "symbol": "2303", "name": "聯電", "market": "TSE", "industry": "24", "industryName": "半導體業", "isEtf": false },
+  { "symbol": "2317", "name": "鴻海", "market": "TSE", "industry": "31", "industryName": "其他電子業", "isEtf": false },
+  { "symbol": "2330", "name": "台積電", "market": "TSE", "industry": "24", "industryName": "半導體業", "isEtf": false },
+  { "symbol": "2454", "name": "聯發科", "market": "TSE", "industry": "24", "industryName": "半導體業", "isEtf": false },
+  {
+    "symbol": "3231",
+    "name": "緯創",
+    "market": "TSE",
+    "industry": "25",
+    "industryName": "電腦及週邊設備業",
+    "isEtf": false
+  },
+  { "symbol": "6488", "name": "環球晶", "market": "OTC", "industry": "24", "industryName": "半導體業", "isEtf": false }
+]
