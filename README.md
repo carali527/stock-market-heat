@@ -4,6 +4,8 @@
 
 > 本網站資訊僅供參考，不構成任何投資建議。
 
+![市場熱度首頁、產業熱度、市場排行、選股器與個股頁](docs/demo.gif)
+
 - 產品與技術規格：[docs/SPEC.md](docs/SPEC.md)
 - 技術決定：[docs/adr/](docs/adr/)
 
