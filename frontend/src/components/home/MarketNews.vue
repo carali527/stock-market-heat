@@ -18,7 +18,7 @@ defineProps<{ items: NewsItem[]; degraded: boolean }>()
     >
       <TriangleAlert :size="14" />新聞列表暫時無法取得
     </p>
-    <p v-else-if="!items.length" class="mt-4 text-sm text-neutral-500">今天沒有新聞。</p>
+    <p v-else-if="!items.length" class="mt-4 text-sm text-neutral-500">沒有新聞。</p>
     <ul v-else class="mt-3 divide-y divide-neutral-200 dark:divide-neutral-800">
       <li v-for="n in items" :key="n.newsId">
         <a

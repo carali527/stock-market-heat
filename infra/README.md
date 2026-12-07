@@ -238,7 +238,7 @@ gcloud run jobs add-iam-policy-binding stock-market-heat-daily --region=$REGION 
   --member=serviceAccount:$SCHEDULER_SA --role=roles/run.invoker
 ```
 
-排程：週一至週五 18:00 和 21:00，加上週二至週六 07:00（Asia/Taipei）觸發 daily（SPEC §7.6）。證交所常到晚上才更新，當晚兩次可能都產生不出快照，由隔天早上那次補上。
+排程：週一至週五 13:00–16:00 每小時、18:00 和 21:00，加上週二至週六 07:00（Asia/Taipei）觸發 daily（SPEC §7.6）。上市、上櫃的資料日期要相同才會產生快照。依實測，櫃買當天傍晚就更新，證交所要隔天中午才更新，所以只有隔天約 12:14 到 17:36 這段時間能產生快照，主要靠 13–16 點那幾次；18:00、21:00、07:00 在實測時間下通常會回傳 `not_ready`；但如果最新的快照已經存在、而它的市場解讀還沒成功，這幾次會改為只重新產生解讀（`ai_retried`，見 SPEC §7.1）。
 
 ```bash
 gcloud scheduler jobs create http stock-market-heat-daily \
@@ -254,9 +254,16 @@ gcloud scheduler jobs create http stock-market-heat-daily-morning \
   --http-method=POST --oauth-service-account-email=$SCHEDULER_SA
 ```
 
-backfill 最後要把 2,300 多檔、約 1 年的 K 線一起算成快照，預設的 512 MiB 記憶體不夠（會 OOM），所以設成 2 GiB；daily 也要讀近幾個月的日資料算指標，設成 1 GiB。
+```bash
+gcloud scheduler jobs create http stock-market-heat-daily-afternoon \
+  --location=$REGION --schedule="0 13-16 * * 1-5" --time-zone="Asia/Taipei" \
+  --uri="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/stock-market-heat-daily:run" \
+  --http-method=POST --oauth-service-account-email=$SCHEDULER_SA
+```
 
-上線前執行一次回補（約 2,300 檔、每 1.1 秒 1 次，約 45 分鐘；中斷後重跑會從 checkpoint 接著做），完成後再跑一次 daily：
+backfill 最後要把約 2,350 檔、約 1 年的 K 線一起算成快照，預設的 512 MiB 記憶體不夠（會 OOM），所以設成 2 GiB；daily 也要讀最近 260 個交易日（約一年）的日資料算指標，設成 1 GiB。
+
+上線前執行一次回補（約 2,350 檔、每 1.1 秒 1 次，約 45 分鐘；中斷後重跑會從 checkpoint 接著做），完成後再跑一次 daily：
 
 ```bash
 gcloud run jobs execute stock-market-heat-backfill --region=$REGION --wait

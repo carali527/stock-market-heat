@@ -1,6 +1,6 @@
-"""今日市場解讀（SPEC §7.1 第 6 步、§10.1、§10.3）。由 daily Job 在快照完成後產生一次。
+"""市場解讀（SPEC §7.1 第 6 步、§10.1、§10.3）。由 daily Job 在快照完成後產生一次。
 
-失敗時不影響快照，寫入 `status: failed`，首頁顯示「今日解讀暫時無法產生」。
+失敗時不影響快照，寫入 `status: failed`，首頁顯示「解讀暫時無法產生」。
 """
 
 import json
@@ -80,7 +80,7 @@ def build_prompt(snapshot: dict[str, Any]) -> str:
             lines.append(f"| {r['name']} | {symbol} | {_fmt(r['change_pct'], '%')} |")
 
     if snapshot.get("newsDegraded"):
-        lines += ["", "注意：今日新聞列表無法取得（不影響關注度）。"]
+        lines += ["", "注意：新聞列表無法取得（不影響關注度）。"]
     return "\n".join(lines)
 
 

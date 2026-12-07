@@ -37,11 +37,17 @@ def stocks(snapshots: Snapshots, response: Response, symbols: str | None = None)
 
 
 @router.get("/{symbol}")
-def stock(symbol: str, snapshots: Snapshots) -> dict[str, Any]:
+async def stock(symbol: str, request: Request, snapshots: Snapshots) -> dict[str, Any]:
     snap = snapshots.latest()
     row = snap.rows.get(symbol.upper())
     if row is None:
         raise ApiError(404, "NOT_FOUND", "查無此股票")
+    now = now_taipei()
+    # 盤後才查當天收盤（SPEC §3.5）；盤前、盤中、休市時頁首沿用快照的收盤與資料日期
+    quote = None
+    if market_status(now, snapshots.holidays) == "after_close":
+        candles: CandleService = request.app.state.candles
+        quote = await candles.daily_quote(row["symbol"], now.date())
     return {
         "asOf": snap.date,
         **views.stock_detail(
@@ -49,6 +55,7 @@ def stock(symbol: str, snapshots: Snapshots) -> dict[str, Any]:
             snap.news[:NEWS_LIST_SIZE],
             snap.announcements_by_symbol.get(row["symbol"], []),
         ),
+        "quote": quote,
     }
 
 

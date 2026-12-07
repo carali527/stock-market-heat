@@ -3,14 +3,16 @@ import { ArrowRight, Gauge } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { RankingKey, StockRow } from '@/api/types'
 import { ATTENTION_HELP } from '@/utils/format'
+import AsOfNote from '../AsOfNote.vue'
 import SectionHeader from '../SectionHeader.vue'
 import StockTable from '../StockTable.vue'
 
 // SPEC §3.2：關注度排行與各排行合併成一個區塊，關注度為預設分頁。
-// 每個分頁最多 30 檔，預設顯示 6 檔；ETF 只出現在 ETF 分頁（§15.8）
+// 每個分頁最多 30 檔，預設顯示 6 檔；ETF 只出現在 ETF 分頁（§15.8）。資料依快照的資料日期
 const props = defineProps<{
   attentionTop: StockRow[]
   rankings: Record<RankingKey, StockRow[]>
+  asOf: string
 }>()
 
 type TabKey = 'attention' | RankingKey
@@ -53,16 +55,19 @@ const emptyText = computed(() => (active.value === 'attention' ? '資料不足�
 <template>
   <section class="card overflow-hidden">
     <div class="px-5 pt-5">
-      <SectionHeader title="市場排行" subtitle="找出今天資金與話題集中的個股" :icon="Gauge">
-        <button
-          v-if="rows.length > DEFAULT_COUNT"
-          type="button"
-          class="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-100"
-          @click="expanded = !expanded"
-        >
-          {{ expanded ? '收合' : `查看全部 ${rows.length} 檔`
-          }}<ArrowRight :size="15" :class="expanded ? '-rotate-90' : ''" />
-        </button>
+      <SectionHeader title="市場排行" subtitle="找出資金與話題集中的個股" :icon="Gauge">
+        <div class="flex items-center gap-3">
+          <AsOfNote :as-of="props.asOf" />
+          <button
+            v-if="rows.length > DEFAULT_COUNT"
+            type="button"
+            class="flex items-center gap-1 text-sm font-semibold text-brand-600 hover:underline dark:text-brand-100"
+            @click="expanded = !expanded"
+          >
+            {{ expanded ? '收合' : `查看全部 ${rows.length} 檔`
+            }}<ArrowRight :size="15" :class="expanded ? '-rotate-90' : ''" />
+          </button>
+        </div>
       </SectionHeader>
 
       <div class="mt-3 flex flex-wrap items-end justify-between gap-2">

@@ -6,9 +6,11 @@ import { errorMessage, isAbort } from '@/api/client'
 import type { AiQuota, AiTemplate, ScreenerQuery } from '@/api/types'
 import { postSse } from '@/composables/useSseStream'
 import SafeMarkdown from '../SafeMarkdown'
+import { formatDate } from '@/utils/format'
 
-// SPEC §3.5 AI 解讀分頁：範本按鈕、串流回答（Markdown）、可以追問一次、一打開就顯示今日剩餘次數
-const props = defineProps<{ symbol: string; name: string; screen: ScreenerQuery | null }>()
+// SPEC §3.5 AI 解讀分頁：範本按鈕、串流回答（Markdown）、可以追問一次、一打開就顯示今日剩餘次數。
+// 解讀依快照的資料（asOf 那一天的收盤）
+const props = defineProps<{ symbol: string; name: string; asOf: string; screen: ScreenerQuery | null }>()
 
 const TEMPLATES: { id: AiTemplate; label: string; hint: string }[] = [
   { id: 'trend', label: '近期走勢', hint: '近 60 日 K 線、均線與 RSI' },
@@ -69,7 +71,8 @@ async function run(body: Record<string, unknown>, target: 'answer' | 'follow') {
           if (target === 'answer') answer.value += String(data.text ?? '')
           else followAnswer.value += String(data.text ?? '')
         } else if (e.event === 'error') {
-          error.value = String(data.message ?? 'AI 暫時無法回應，請稍後再試')
+          const err = data.error as { message?: unknown } | undefined
+          error.value = String(err?.message ?? 'AI 暫時無法回應，請稍後再試')
         } else if (e.event === 'done') {
           if (target === 'answer') done.value = true
         }
@@ -123,7 +126,9 @@ function stop() {
         <span class="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><Sparkles :size="18" /></span>
         <div>
           <h2 id="ai-title" class="text-lg font-bold">AI 解讀 {{ props.name }}</h2>
-          <p class="text-xs text-neutral-500">只根據本站的資料解讀，不提供買賣建議</p>
+          <p class="text-xs text-neutral-500">
+            依 {{ formatDate(props.asOf) }} 收盤的資料解讀，只根據本站的資料，不提供買賣建議
+          </p>
         </div>
       </div>
       <p

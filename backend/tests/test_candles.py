@@ -185,3 +185,135 @@ def test_minute_cache_is_per_day():
     get(service, tf="5", start=TODAY, end=TODAY)
     get(service, tf="5", start=TODAY, end=TODAY)
     assert len(calls) == 1
+
+
+# ---------- 盤後當天收盤（SPEC §3.5、ADR 0017）----------
+
+QUOTE_DAY = date(2026, 12, 7)
+
+
+def make_quote_service(rows):
+    calls = []
+
+    async def fetch(kind, symbol, params):
+        calls.append((kind, symbol, params))
+        return {"data": rows}
+
+    clock = Clock()
+    return fr.CandleService("key", fetch=fetch, clock=clock), calls, clock
+
+
+def bar(day, close):
+    return {"date": day, "open": close, "high": close, "low": close, "close": close, "volume": 1000}
+
+
+def quote(service):
+    return asyncio.run(service.daily_quote("3581", QUOTE_DAY))
+
+
+def test_daily_quote_is_todays_bar_with_change_from_previous_close():
+    service, calls, _ = make_quote_service([bar("2026-12-04", 100), bar("2026-12-07", 103)])
+    assert quote(service) == {"date": "2026-12-07", "close": 103, "change": 3.0, "changePct": 3.0}
+    assert calls[0][2] == {"timeframe": "D", "from": "2026-11-23", "to": "2026-12-07"}
+
+
+def test_daily_quote_without_previous_bar_has_no_change():
+    service, _, _ = make_quote_service([bar("2026-12-07", 103)])
+    assert quote(service) == {"date": "2026-12-07", "close": 103, "change": None, "changePct": None}
+
+
+def test_daily_quote_waits_for_todays_bar_then_retries_after_a_minute():
+    rows = [bar("2026-12-04", 100)]
+    service, calls, clock = make_quote_service(rows)
+    assert quote(service) is None
+    assert quote(service) is None  # 空的結果也會快取，不會每次都查
+    assert len(calls) == 1
+    clock.now += 61
+    rows.append(bar("2026-12-07", 103))
+    assert quote(service)["close"] == 103 and len(calls) == 2
+
+
+def test_daily_quote_is_cached_for_the_day():
+    service, calls, _ = make_quote_service([bar("2026-12-04", 100), bar("2026-12-07", 103)])
+    quote(service)
+    quote(service)
+    assert len(calls) == 1
+
+
+def test_daily_quote_needs_api_key():
+    service, calls, _ = make_quote_service([bar("2026-12-07", 103)])
+    service.api_key = ""
+    assert quote(service) is None and calls == []
+
+
+def test_daily_quote_leaves_budget_for_candles():
+    service, calls, _ = make_quote_service([bar("2026-12-07", 103)])
+    service.bucket.tokens = float(fr.QUOTE_RESERVE)
+    assert quote(service) is None and calls == []
+
+
+def test_daily_quote_upstream_failure_falls_back_to_none():
+    calls = []
+
+    async def fetch(kind, symbol, params):
+        calls.append(symbol)
+        raise ApiError(429, "RATE_LIMITED", "K 線查詢次數已達上限，請稍後再試")
+
+    service = fr.CandleService("key", fetch=fetch, clock=Clock())
+    assert quote(service) is None and quote(service) is None
+    assert len(calls) == 1
+
+
+# ---------- 日 K 快取：區間包含今天只快取一分鐘（ADR 0018）----------
+
+LIVE_DAY = date(2026, 12, 7)
+
+
+def make_daily_service(rows):
+    """假的富果日 K：每次查詢回傳 rows 目前的內容，測試可以中途加入新的一天。"""
+    calls = []
+
+    async def fetch(kind, symbol, params):
+        calls.append((kind, symbol, params))
+        return {"data": list(rows)}
+
+    clock = Clock()
+    return fr.CandleService("key", fetch=fetch, clock=clock), calls, clock
+
+
+def test_daily_range_including_today_picks_up_todays_bar_after_a_minute():
+    """盤中先查，收盤後富果併入今天的日 K：超過一分鐘再查就拿得到，不會卡到隔天。"""
+    rows = [bar("2026-12-04", 100), bar("2026-12-06", 102)]
+    service, calls, clock = make_daily_service(rows)
+    args = dict(start=date(2026, 6, 1), end=LIVE_DAY, snapshot="2026-12-04", today=LIVE_DAY)
+    assert get(service, **args)[-1]["time"] == "2026-12-06"
+    rows.append(bar("2026-12-07", 103))  # 收盤後富果併入當天
+    clock.now += 30
+    assert get(service, **args)[-1]["time"] == "2026-12-06" and len(calls) == 1
+    clock.now += 4 * 3600  # 14:00
+    assert get(service, **args)[-1]["time"] == "2026-12-07" and len(calls) == 2
+
+
+@pytest.mark.parametrize("tf", ["D", "W", "M"])
+def test_daily_range_including_today_is_cached_for_a_minute(tf):
+    service, calls, clock = make_daily_service([bar("2026-12-04", 100)])
+    args = dict(tf=tf, start=date(2026, 6, 1), end=LIVE_DAY, snapshot="2026-12-04", today=LIVE_DAY)
+    get(service, **args)
+    clock.now += 59
+    get(service, **args)
+    assert len(calls) == 1
+    clock.now += 1
+    get(service, **args)
+    assert len(calls) == 2
+
+
+def test_daily_range_in_the_past_is_cached_for_a_day():
+    service, calls, clock = make_daily_service([bar("2026-11-30", 99)])
+    args = dict(start=date(2026, 6, 1), end=date(2026, 11, 30), snapshot="2026-11-30", today=LIVE_DAY)
+    get(service, **args)
+    clock.now += 23 * 3600
+    get(service, **args)
+    assert len(calls) == 1
+    clock.now += 3600
+    get(service, **args)
+    assert len(calls) == 2

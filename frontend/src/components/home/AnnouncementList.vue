@@ -2,11 +2,12 @@
 import { Bell, ChevronRight } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { Announcement } from '@/api/types'
+import AsOfNote from '../AsOfNote.vue'
 import SectionHeader from '../SectionHeader.vue'
 
-// SPEC §3.2：當日重大訊息（代碼、名稱、主旨）和總則數；和關注度分開。
+// SPEC §3.2：資料日期當天的重大訊息（代碼、名稱、主旨）和總則數，標示資料日期；和關注度分開。
 // 連到站內公告頁，不深層連結到觀測站（§8.0）
-const props = defineProps<{ total: number; items: Announcement[] }>()
+const props = defineProps<{ asOf: string; total: number; items: Announcement[] }>()
 const DEFAULT_COUNT = 6
 const expanded = ref(false)
 const visible = computed(() => (expanded.value ? props.items : props.items.slice(0, DEFAULT_COUNT)))
@@ -15,9 +16,12 @@ const visible = computed(() => (expanded.value ? props.items : props.items.slice
 <template>
   <section class="card p-5">
     <SectionHeader title="公司重大訊息" subtitle="不列入關注度計算" :icon="Bell">
-      <span class="text-sm text-neutral-500">共 {{ props.total }} 則</span>
+      <div class="flex items-center gap-3">
+        <AsOfNote :as-of="props.asOf" />
+        <span class="text-sm text-neutral-500">共 {{ props.total }} 則</span>
+      </div>
     </SectionHeader>
-    <p v-if="!props.items.length" class="mt-4 text-sm text-neutral-500">今日沒有重大訊息。</p>
+    <p v-if="!props.items.length" class="mt-4 text-sm text-neutral-500">沒有重大訊息。</p>
     <ul v-else class="mt-3 divide-y divide-neutral-200 dark:divide-neutral-800">
       <li v-for="a in visible" :key="a.id">
         <RouterLink :to="a.path" class="group flex items-start gap-4 py-3">

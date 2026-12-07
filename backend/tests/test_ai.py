@@ -5,13 +5,14 @@ import json
 from datetime import datetime
 
 import pytest
+from starlette.requests import Request
 
 from app.core.errors import ApiError
 from app.core.timeutil import TAIPEI
 from app.market.snapshots import ai_daily_path
 from app.market.store import write_json
 from app.services import ai_stock
-from app.services.ai_guard import AiGuard
+from app.services.ai_guard import AiGuard, client_ip
 
 ORIGIN = {"Origin": "http://localhost:5173"}
 
@@ -94,6 +95,32 @@ def test_per_minute_limit_returns_429_before_streaming(ai):
     assert res.status_code == 429
     assert res.json()["error"]["message"] == "AI 使用太頻繁，請稍後再試"
     assert int(res.headers["retry-after"]) >= 1
+
+
+def _request(forwarded=(), client=("10.0.0.1", 50000)):
+    headers = [(b"x-forwarded-for", v.encode()) for v in forwarded]
+    return Request({"type": "http", "headers": headers, "client": client})
+
+
+def test_client_ip_uses_the_address_the_trusted_proxy_appended():
+    # 左邊的值是客戶端自己帶的；最右邊的才是 Google 前端附加的真實 IP
+    assert client_ip(_request(["9.9.9.9, 203.0.113.7"])) == "203.0.113.7"
+    assert client_ip(_request(["9.9.9.9", "203.0.113.7"])) == "203.0.113.7"  # 同一個 header 出現兩行
+
+
+def test_client_ip_falls_back_to_the_connection_address():
+    assert client_ip(_request()) == "10.0.0.1"
+
+
+def test_spoofed_forwarded_for_does_not_bypass_per_minute_limit(ai):
+    ai.app.state.ai_guard = AiGuard(10, 2, 200)
+    for i, template in enumerate(("trend", "levels")):
+        headers = {**ORIGIN, "X-Forwarded-For": f"198.51.100.{i}, 203.0.113.7"}
+        assert ask(ai, headers=headers, template=template).status_code == 200
+    # 每次換一個偽造的左邊位址，真實 IP（最右邊）沒變，第三次仍然被擋
+    headers = {**ORIGIN, "X-Forwarded-For": "198.51.100.99, 203.0.113.7"}
+    res = ask(ai, headers=headers, template="fundamentals")
+    assert res.status_code == 429
 
 
 def test_daily_and_global_limits():
@@ -186,7 +213,7 @@ def test_forbidden_output_is_stopped(ai):
     ai.app.state.ai_stream = fake_stream(["股價走強，", "建議買進"])
     events = parse_sse(ask(ai).text)
     assert [e for e, _ in events] == ["meta", "delta", "error"]
-    assert events[-1][1]["code"] == "UNSAFE_OUTPUT"
+    assert events[-1][1]["error"]["code"] == "UNSAFE_OUTPUT"
     assert "買進" not in "".join(d.get("text", "") for _, d in events)
 
 
@@ -194,7 +221,10 @@ def test_first_chunk_timeout_refunds(ai, monkeypatch):
     monkeypatch.setattr(ai_stock, "FIRST_CHUNK_TIMEOUT", 0.05)
     ai.app.state.ai_stream = fake_stream(["太慢了"], delay=0.5)
     events = parse_sse(ask(ai).text)
-    assert events[-1] == ("error", {"code": "UPSTREAM_TIMEOUT", "message": "AI 回應逾時，請稍後再試"})
+    assert events[-1][0] == "error"
+    err = events[-1][1]["error"]
+    assert err == {"code": "UPSTREAM_TIMEOUT", "message": "AI 回應逾時，請稍後再試", "requestId": events[0][1]["requestId"]}
+    assert err["requestId"]
     assert ai.get("/api/ai/quota").json()["remainingToday"] == 10  # 沒產生內容：退回次數
 
 

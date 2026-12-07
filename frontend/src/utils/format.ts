@@ -83,7 +83,7 @@ export const MARKET_STATUS_LABELS: Record<string, string> = {
   after_close: '市場已收盤',
 }
 
-/** 關注度三項組成：標籤與圖例色（設計稿 v0.2） */
+/** 關注度兩項組成：標籤與圖例色（設計稿 v0.2） */
 export const ATTENTION_PARTS = [
   { key: 'volume', label: '量能', color: 'bg-part-volume' },
   { key: 'move', label: '漲跌', color: 'bg-part-move' },

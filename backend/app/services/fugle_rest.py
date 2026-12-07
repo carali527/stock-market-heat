@@ -1,8 +1,8 @@
 """富果 K 線 REST 代理（SPEC §8.1 candles、§11.1）。
 
-- 只提供 K 線一個用途，不是萬用代理。
+- 只提供 K 線與盤後收盤兩個用途，不是萬用代理。
 - 全站共用 token bucket：每分鐘 55 次。用完時回 429 與 Retry-After。
-- 快取：日／週／月 K 快取到快照更新；分 K 盤中快取 30 秒、其他時間 10 分鐘。
+- 快取：日／週／月 K 的 key 含快照日期；區間包含今天時只快取 60 秒，全在過去時最多 24 小時；分 K 盤中快取 30 秒、其他時間 10 分鐘（ADR 0018）。
 - 區間超過 1 年時分段查詢再合併（富果單次必須小於 1 年）。
 - 成交量一律換算成股數：富果日／週／月 K 是股，分 K 是張（實測）。
 - 富果的歷史分 K 要等收盤後一段時間才會包含當天（12/02 14:22 實測查當天回 404），
@@ -11,6 +11,7 @@
 """
 
 import asyncio
+import logging
 import math
 import time
 from collections import OrderedDict
@@ -22,6 +23,8 @@ import httpx2 as httpx
 
 from app.core.errors import ApiError
 from app.core.timeutil import TAIPEI
+
+log = logging.getLogger(__name__)
 
 ENDPOINTS = {
     "historical": "https://api.fugle.tw/marketdata/v1.0/stock/historical/candles",
@@ -35,7 +38,16 @@ MAX_MINUTE_RANGE_DAYS = 31
 RATE_PER_MINUTE = 55
 MINUTE_CACHE_OPEN_SECONDS = 30
 MINUTE_CACHE_CLOSED_SECONDS = 600
+# 日／週／月 K：區間包含今天時，今天那一根盤後才會併入，只快取一分鐘；區間全在過去時快取到快照更新，這裡只是上限（ADR 0018）
+DAILY_CACHE_LIVE_SECONDS = 60
+DAILY_CACHE_PAST_SECONDS = 24 * 3600
 CACHE_SIZE = 300
+# 盤後當天收盤（SPEC §3.5、ADR 0017）
+QUOTE_HIT_SECONDS = 24 * 3600  # 當天收盤已併入：整天不再查（快取的 key 含日期，隔天自動失效）
+QUOTE_MISS_SECONDS = 60  # 富果還沒併入當天的日 K，或查詢失敗：過一分鐘再查
+QUOTE_RESERVE = 10  # token bucket 剩下這麼少時不查，留給 K 線與 AI
+QUOTE_LOOKBACK_DAYS = 14  # 往前找前一個交易日的收盤，用來算漲跌（跨週末與連假也夠）
+QUOTE_CACHE_SIZE = 2000
 
 # (端點種類 historical|intraday, 股票代碼, 查詢參數) -> 富果回應
 Fetch = Callable[[str, str, dict[str, str]], Awaitable[dict[str, Any]]]
@@ -61,6 +73,10 @@ class TokenBucket:
             self.tokens -= n
             return 0.0
         return (n - self.tokens) / self.rate
+
+    def available(self) -> float:
+        self._refill()
+        return self.tokens
 
 
 def default_range(tf: str, latest: date) -> tuple[date, date]:
@@ -96,6 +112,21 @@ def normalize(rows: list[dict[str, Any]], tf: str) -> list[dict[str, Any]]:
     return [seen[k] for k in sorted(seen)]
 
 
+def today_quote(bars: list[dict[str, Any]], today: date) -> dict[str, Any] | None:
+    """正規化後的日 K 裡取出 today 那一根的收盤與漲跌；漲跌用前一個有收盤價的交易日計算。"""
+    day = today.isoformat()
+    todays = [b for b in bars if b["time"] == day and b["close"] is not None]
+    if not todays:
+        return None
+    close = todays[0]["close"]
+    prev = [b for b in bars if b["time"] < day and b["close"] is not None]
+    if not prev or not prev[-1]["close"]:
+        return {"date": day, "close": close, "change": None, "changePct": None}
+    prev_close = prev[-1]["close"]
+    change = round(close - prev_close, 2)
+    return {"date": day, "close": close, "change": change, "changePct": round(change / prev_close * 100, 2)}
+
+
 class CandleService:
     def __init__(
         self,
@@ -109,6 +140,7 @@ class CandleService:
         self.bucket = TokenBucket(RATE_PER_MINUTE, clock)
         self._cache: OrderedDict[tuple, tuple[float, list[dict[str, Any]]]] = OrderedDict()
         self._inflight: dict[tuple, asyncio.Future] = {}
+        self._quote_cache: OrderedDict[tuple[str, str], tuple[float, dict[str, Any] | None]] = OrderedDict()
 
     async def _http_fetch(self, kind: str, symbol: str, params: dict[str, str]) -> dict[str, Any]:
         async with httpx.AsyncClient(timeout=20) as client:
@@ -137,6 +169,44 @@ class CandleService:
         self._cache.move_to_end(key)
         while len(self._cache) > CACHE_SIZE:
             self._cache.popitem(last=False)
+
+    async def daily_quote(self, symbol: str, today: date) -> dict[str, Any] | None:
+        """盤後的當天收盤與漲跌（SPEC §3.5、ADR 0017）：富果日 K 裡今天那一根。
+
+        回傳 None：沒有 API key、富果還沒併入今天的日 K、配額快用完、上游失敗。
+        呼叫端沿用快照，不因此報錯。
+        """
+        if not self.api_key:
+            return None
+        key = (symbol, today.isoformat())
+        hit = self._quote_cache.get(key)
+        if hit is not None:
+            if self._clock() < hit[0]:
+                return hit[1]
+            self._quote_cache.pop(key, None)
+        if self.bucket.available() <= QUOTE_RESERVE:
+            return None
+        self.bucket.try_take(1)
+        try:
+            body = await self._fetch(
+                "historical",
+                symbol,
+                {
+                    "timeframe": "D",
+                    "from": (today - timedelta(days=QUOTE_LOOKBACK_DAYS)).isoformat(),
+                    "to": today.isoformat(),
+                },
+            )
+            quote = today_quote(normalize(body.get("data") or [], "D"), today)
+            ttl = QUOTE_HIT_SECONDS if quote else QUOTE_MISS_SECONDS
+        except Exception as exc:  # 盤後收盤價是附加資訊，失敗時退回快照
+            log.warning("盤後收盤價查詢失敗 %s：%s", symbol, exc)
+            quote, ttl = None, QUOTE_MISS_SECONDS
+        self._quote_cache[key] = (self._clock() + ttl, quote)
+        self._quote_cache.move_to_end(key)
+        while len(self._quote_cache) > QUOTE_CACHE_SIZE:
+            self._quote_cache.popitem(last=False)
+        return quote
 
     async def candles(
         self,
@@ -198,7 +268,7 @@ class CandleService:
             rows = [r for r in rows if lo <= str(r.get("date", ""))[:10] <= hi]
             result = normalize(rows, tf)
             if tf in DAILY_TF:
-                ttl = 24 * 3600.0
+                ttl = DAILY_CACHE_LIVE_SECONDS if end >= today else DAILY_CACHE_PAST_SECONDS
             else:
                 ttl = MINUTE_CACHE_OPEN_SECONDS if market_open else MINUTE_CACHE_CLOSED_SECONDS
             self._cache_put(key, result, ttl)

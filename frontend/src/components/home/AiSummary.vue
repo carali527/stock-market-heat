@@ -2,9 +2,10 @@
 import { ChevronRight, Info, Sparkles } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import type { AiSummary } from '@/api/types'
+import { formatDate } from '@/utils/format'
 
-// SPEC §3.2：預先產生的今日市場解讀，預設只顯示前兩段，可以展開全文
-const props = defineProps<{ summary: AiSummary; isHistory?: boolean }>()
+// SPEC §3.2：預先產生的市場解讀，預設只顯示前兩段，可以展開全文。依快照的資料日期
+const props = defineProps<{ summary: AiSummary; isHistory?: boolean; asOf: string }>()
 const expanded = ref(false)
 const sections = computed(() => props.summary.sections ?? [])
 const visible = computed(() => (expanded.value ? sections.value : sections.value.slice(0, 2)))
@@ -16,8 +17,8 @@ const visible = computed(() => (expanded.value ? sections.value : sections.value
       <div class="flex items-center gap-3">
         <span class="grid size-9 place-items-center rounded-lg bg-brand-600 text-white"><Sparkles :size="18" /></span>
         <div>
-          <h2 class="text-lg font-bold">今日市場解讀</h2>
-          <p class="text-xs text-neutral-500">AI 根據盤後資料預先產生</p>
+          <h2 class="text-lg font-bold">市場解讀</h2>
+          <p class="text-xs text-neutral-500">AI 根據 {{ formatDate(props.asOf) }} 收盤的盤後資料預先產生</p>
         </div>
       </div>
       <span
@@ -52,8 +53,8 @@ const visible = computed(() => (expanded.value ? sections.value : sections.value
         props.summary.status === 'pending'
           ? props.isHistory
             ? '這一天沒有市場解讀'
-            : '今日解讀產生中'
-          : '今日解讀暫時無法產生'
+            : '解讀產生中'
+          : '解讀暫時無法產生'
       }}
     </p>
   </section>

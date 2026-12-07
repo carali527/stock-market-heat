@@ -95,7 +95,7 @@ watch([code, date], load, { immediate: true })
       </section>
 
       <section class="card overflow-hidden" aria-label="產業個股">
-        <StockTable :rows="data.items" extra="value" empty-text="這個產業今天沒有交易資料" />
+        <StockTable :rows="data.items" extra="value" empty-text="這個產業沒有交易資料" />
       </section>
     </template>
   </main>

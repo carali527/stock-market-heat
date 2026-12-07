@@ -1,5 +1,5 @@
 # 部署流程（SPEC §12.2）。Cloud Build trigger 只在 ^main$ 觸發。
-# PR 檢查由 .github/workflows/ci.yml 負責；這裡在部署前再跑一次測試，確保 main 上的版本通過。
+# 推送到 main 的檢查由 .github/workflows/ci.yml 負責（目前沒有 PR 檢查）；這裡在部署前再跑一次測試，確保 main 上的版本通過。
 #
 # 需要在 trigger 設定的 substitutions（見 infra/README.md）：
 #   _SNAPSHOT_BUCKET、_GEMINI_MODEL、_PUBLIC_ORIGIN（正式網域：https://cara.tw）；_REGION 預設 asia-east1

@@ -28,9 +28,9 @@ test('首頁每個區塊都有資料，只發一個主要請求', async ({ page 
   const counts = await mockApi(page)
   await page.goto('/')
 
-  await expect(page.getByText('資料截至 2026/11/30 收盤')).toBeVisible()
+  await expect(page.getByText('資料截至 2026/11/30 收盤').first()).toBeVisible()
   await expect(page.getByText('櫃買指數')).toBeVisible()
-  for (const heading of ['市場概況', '今日市場解讀', '產業熱度', '市場排行', '公司重大訊息', '盤中熱門']) {
+  for (const heading of ['市場概況', '市場解讀', '產業熱度', '市場排行', '公司重大訊息', '盤中熱門']) {
     await expect(page.getByRole('heading', { name: heading, exact: false }).first()).toBeVisible()
   }
   await expect(page.getByText('整體：fixture 內容。')).toBeVisible()

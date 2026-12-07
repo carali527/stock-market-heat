@@ -193,7 +193,7 @@ async def build_prompt(
         z = row.get("attention_z") or {}
         lines += [
             "## 關注度（和該股近 20 日比較的加權 z 分數，0 代表和平常一樣）",
-            f"總分 {_n(row.get('attention'), 1)}，今日排名 {_n(row.get('attention_rank'))}",
+            f"總分 {_n(row.get('attention'), 1)}，排名 {_n(row.get('attention_rank'))}",
             "| 項目 | z 分數 | 貢獻 |",
             "|---|---|---|",
             f"| 成交量 | {_n(z.get('volume'))} | {_n(parts.get('volume'))} |",
@@ -273,7 +273,15 @@ async def answer_events(
     on_success: Callable[[str], None],
     on_failure: Callable[[str], None],
 ) -> AsyncIterator[str]:
-    """SSE 事件順序：meta → delta* → done；失敗時 meta → delta* → error。"""
+    """SSE 事件順序：meta → delta* → done；失敗時 meta → delta* → error。
+
+    error 事件的 data 和其他錯誤一樣是統一格式 {"error": {"code", "message", "requestId"}}（AGENTS.md）。
+    """
+    request_id = meta.get("requestId")
+
+    def error_event(code: str, message: str) -> str:
+        return sse("error", {"error": {"code": code, "message": message, "requestId": request_id}})
+
     yield sse("meta", meta)
     iterator = stream(SYSTEM_PROMPT, user_prompt).__aiter__()
     text = ""
@@ -286,21 +294,21 @@ async def answer_events(
                 break
             except TimeoutError:
                 on_failure(text)
-                yield sse("error", {"code": "UPSTREAM_TIMEOUT", "message": "AI 回應逾時，請稍後再試"})
+                yield error_event("UPSTREAM_TIMEOUT", "AI 回應逾時，請稍後再試")
                 return
             except Exception:
                 on_failure(text)
-                yield sse("error", {"code": "UPSTREAM_ERROR", "message": "AI 暫時無法回應，請稍後再試"})
+                yield error_event("UPSTREAM_ERROR", "AI 暫時無法回應，請稍後再試")
                 return
             if has_forbidden(text + chunk):
                 on_failure(text)
-                yield sse("error", {"code": "UNSAFE_OUTPUT", "message": "回答出現不適當的內容，已停止"})
+                yield error_event("UNSAFE_OUTPUT", "回答出現不適當的內容，已停止")
                 return
             text += chunk
             yield sse("delta", {"text": chunk})
         if not text.strip():
             on_failure(text)
-            yield sse("error", {"code": "EMPTY_ANSWER", "message": "AI 沒有產生內容，請稍後再試"})
+            yield error_event("EMPTY_ANSWER", "AI 沒有產生內容，請稍後再試")
             return
         on_success(text)
         yield sse("done", {})

@@ -157,6 +157,37 @@ def test_stock_detail(api):
     assert missing.status_code == 404 and missing.json()["error"]["message"] == "查無此股票"
 
 
+def test_stock_detail_quote_only_after_close(api, monkeypatch):
+    """盤後才查富果的當天收盤；盤中沿用快照的收盤與資料日期（SPEC §3.5）。"""
+    from datetime import datetime
+
+    from app.core.timeutil import TAIPEI
+    from app.routers import stocks as stock_router
+    from app.services.fugle_rest import CandleService
+
+    calls = []
+
+    async def fetch(kind, symbol, params):
+        calls.append(symbol)
+        return {
+            "data": [
+                {"date": "2026-11-27", "open": 90, "high": 90, "low": 90, "close": 90, "volume": 1000},
+                {"date": "2026-11-30", "open": 99, "high": 99, "low": 99, "close": 99, "volume": 1000},
+            ]
+        }
+
+    api.app.state.candles = CandleService("key", fetch=fetch, clock=lambda: 0.0)
+
+    monkeypatch.setattr(stock_router, "now_taipei", lambda: datetime(2026, 11, 30, 14, 0, tzinfo=TAIPEI))
+    body = api.get("/api/stocks/2330").json()
+    assert body["quote"] == {"date": "2026-11-30", "close": 99, "change": 9.0, "changePct": 10.0}
+    assert body["asOf"] == "2026-11-30"
+
+    monkeypatch.setattr(stock_router, "now_taipei", lambda: datetime(2026, 11, 30, 10, 0, tzinfo=TAIPEI))
+    assert api.get("/api/stocks/2330").json()["quote"] is None
+    assert calls == ["2330"]  # 盤中沒有再查富果
+
+
 def test_dates_capped_at_60(built, api):
     write_json(built, INDEX, {"dates": [f"2026-01-{i:02d}" for i in range(1, 32)] * 3})
     api.app.state.snapshots.refresh()

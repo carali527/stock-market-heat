@@ -3,13 +3,17 @@
 import json
 from datetime import datetime
 
+import httpx2 as httpx
 import pytest
 
 from app.core.timeutil import TAIPEI
+from app.market.jobs import daily as daily_job
 from app.market.jobs.daily import JobFailed, run_daily
-from app.market.snapshots import HOLIDAYS, INDEX, LATEST, ai_daily_path, daily_path, snapshot_path
+from app.market.snapshots import HOLIDAYS, INDEX, LATEST, ai_daily_path, daily_path, raw_path, snapshot_path
+from app.market.sources import exchange
+from app.market.sources.http import make_client
 from app.market.store import read_json, write_json
-from tests.conftest import DATA_DATE, fake_news, seed_history
+from tests.conftest import DATA_DATE, fake_news, load_fixture, seed_history
 
 AFTER_CLOSE = datetime(2026, 11, 30, 18, 0, tzinfo=TAIPEI)
 
@@ -142,6 +146,47 @@ def test_news_failure_only_affects_news_list(store, settings, client_factory):
     assert scored and all("news" not in r["attention_parts"] for r in scored)
 
 
+def test_empty_news_feed_counts_as_failed(store, settings, client_factory):
+    seed_history(store)
+    _run(store, settings, client_factory(), fetch_news=lambda _client: [])
+    snap = _snapshot(store)
+    assert snap["newsDegraded"] is True and "yahoo_rss" in snap["staleSources"]
+    assert snap["news"] == []
+
+
+def _announcements_dated(roc_date: str) -> httpx.Client:
+    """重大訊息的發言日期改成民國年 roc_date（模擬交易所的公告清單已經是之後的公告）。"""
+    by_url = {url: name for name, url in exchange.SOURCES.items()}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        name = by_url.get(str(request.url).split("?")[0])
+        if name is None:
+            return httpx.Response(404)
+        rows = load_fixture(name)
+        if name in ("twse_ann", "tpex_ann"):
+            rows = [{**r, "發言日期": roc_date} for r in rows]
+        return httpx.Response(200, json=rows)
+
+    return make_client(httpx.MockTransport(handler))
+
+
+def test_announcements_after_the_data_day_are_not_saved(store, settings):
+    # 補建 11/30 的快照時，交易所的公告清單已經是 12/6：不採用、不覆寫 11/30 的公告檔，快照標記為失效
+    seed_history(store)
+    kept = [{"id": "kept"}]
+    write_json(store, raw_path("twse_ann", DATA_DATE.isoformat()), kept)
+    with _announcements_dated("1151206") as client:
+        summary = _run(store, settings, client)
+
+    assert summary["result"] == "built"
+    assert {"twse_ann", "tpex_ann"} <= set(summary["failedSources"])
+    snap = _snapshot(store)
+    assert snap["announcements"] == []
+    assert {"twse_ann", "tpex_ann"} <= set(snap["staleSources"])
+    assert read_json(store, raw_path("twse_ann", DATA_DATE.isoformat())) == kept
+    assert not store.exists(raw_path("tpex_ann", DATA_DATE.isoformat()))
+
+
 def test_ai_daily_ready_with_generator(store, settings, client_factory):
     seed_history(store)
     sections = [{"title": t, "text": f"{t}內容"} for t in ("整體", "產業", "關注焦點", "留意事項")]
@@ -154,3 +199,81 @@ def test_ai_daily_ready_with_generator(store, settings, client_factory):
     assert _run(store, settings, client_factory(), generate=generate)["aiStatus"] == "ready"
     assert read_json(store, ai_daily_path("2026-11-30"))["sections"] == sections
     assert "台積電" in prompts[0] and "| 指數 |" in prompts[0]
+
+
+SECTIONS = [{"title": t, "text": f"{t}內容"} for t in ("整體", "產業", "關注焦點", "留意事項")]
+
+
+def _gemini_ok(prompts):
+    def generate(_system, user):
+        prompts.append(user)
+        return json.dumps({"sections": SECTIONS}, ensure_ascii=False)
+
+    return generate
+
+
+def _gemini_down(prompts):
+    def generate(_system, user):
+        prompts.append(user)
+        raise RuntimeError("gemini timeout")
+
+    return generate
+
+
+def _tpex_dated(roc_date: str) -> httpx.Client:
+    """上櫃日成交資料的日期改成民國年 roc_date，其他來源照常（模擬上市、上櫃日期不同）。"""
+    by_url = {url: name for name, url in exchange.SOURCES.items()}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        name = by_url.get(str(request.url).split("?")[0])
+        if name is None:
+            return httpx.Response(404)
+        rows = load_fixture(name)
+        if name == "tpex_day":
+            rows = [{**r, "Date": roc_date} for r in rows]
+        return httpx.Response(200, json=rows)
+
+    return make_client(httpx.MockTransport(handler))
+
+
+def test_failed_ai_is_retried_without_rebuilding_snapshot(store, settings, client_factory, monkeypatch):
+    seed_history(store)
+    first, second = [], []
+    assert _run(store, settings, client_factory(), generate=_gemini_down(first))["aiStatus"] == "failed"
+
+    def no_rebuild(*_args, **_kwargs):
+        raise AssertionError("快照已經存在，不應該重建")
+
+    monkeypatch.setattr(daily_job, "build_and_publish", no_rebuild)
+    summary = _run(store, settings, client_factory(), generate=_gemini_ok(second))
+    assert summary["result"] == "ai_retried" and summary["aiStatus"] == "ready"
+    assert read_json(store, ai_daily_path("2026-11-30"))["sections"] == SECTIONS
+    assert second[0] == first[0]  # 從儲存的快照重建的提示詞，和第一次從記憶體中的快照建的一樣
+
+
+def test_evening_retry_runs_even_when_the_two_exchanges_disagree(store, settings, client_factory):
+    seed_history(store)
+    assert _run(store, settings, client_factory(), generate=_gemini_down([]))["aiStatus"] == "failed"
+
+    # 隔天 18:00：上櫃已經是 12/1、上市還是 11/30，原本會回傳 not_ready
+    evening = datetime(2026, 12, 1, 18, 0, tzinfo=TAIPEI)
+    with _tpex_dated("1151201") as client:
+        assert _run(store, settings, client, now=evening)["result"] == "not_ready"
+    with _tpex_dated("1151201") as client:
+        summary = _run(store, settings, client, now=evening, generate=_gemini_ok([]))
+    assert summary["result"] == "ai_retried" and summary["aiStatus"] == "ready"
+
+
+def test_ready_ai_is_not_generated_again(store, settings, client_factory):
+    seed_history(store)
+    prompts = []
+    assert _run(store, settings, client_factory(), generate=_gemini_ok(prompts))["aiStatus"] == "ready"
+    assert _run(store, settings, client_factory(), generate=_gemini_ok(prompts))["result"] == "already_done"
+    assert len(prompts) == 1
+
+
+def test_without_gemini_key_failed_ai_is_not_retried(store, settings, client_factory):
+    seed_history(store)
+    _run(store, settings, client_factory())  # 沒有 Gemini 設定：市場解讀是 failed
+    assert _run(store, settings, client_factory())["result"] == "already_done"
+    assert read_json(store, ai_daily_path("2026-11-30"))["status"] == "failed"

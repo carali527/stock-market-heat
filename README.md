@@ -1,6 +1,6 @@
 # stock-market-heat
 
-台股**盤後市場熱度**儀表板，加上**選股器**。每天收盤後，告訴你今天市場在關注什麼、哪些產業在動、哪些股票的量價和新聞同時升溫。
+台股**盤後市場熱度**儀表板，加上**選股器**。每天收盤後，告訴你市場在關注什麼、哪些產業在動、哪些股票的量價同時升溫，並列出最新的財經新聞。
 
 > 本網站資訊僅供參考，不構成任何投資建議。
 
@@ -64,9 +64,9 @@ cd frontend && npm run lint && npm run format:check && npm run test && npm run b
 
 | 頁面 | 內容 |
 |---|---|
-| `/` 市場熱度 | 市場概況、今日市場解讀（AI 預先產生）、產業熱度、市場排行（關注度／漲跌幅／成交值／爆量／ETF）、公司重大訊息、盤中熱門（Yahoo）、查看歷史日期 |
+| `/` 市場熱度 | 市場概況、市場解讀（AI 預先產生）、產業熱度、市場排行（關注度／漲跌幅／成交值／爆量／ETF）、公司重大訊息、財經新聞（Yahoo股市 RSS）、盤中熱門（Yahoo）、查看歷史日期 |
 | `/screener` 選股器 | 預設策略、條件編輯器、用一句話描述（AI 轉成條件）、我的策略、分享網址 |
-| `/watchlist` 自選股 | 自選清單、今天符合的策略、備註、跨分頁同步 |
+| `/watchlist` 自選股 | 自選清單、符合的策略、備註、跨分頁同步 |
 | `/stocks/:symbol` 個股頁 | 概覽、K 線（日／週／月與分 K）、即時（WebSocket，多分頁只用一條連線）、AI 解讀（SSE 串流） |
 
 `backend/.env` 需要的值見 [.env.example](backend/.env.example)；`GEMINI_MODEL` 要填這把金鑰可用的模型名稱（例如 `gemini-3.1-flash-lite`）。
@@ -80,7 +80,7 @@ cd frontend && npx playwright install chromium && npm run test:e2e
 ## 開發流程
 
 1. Commit 訊息使用 [Conventional Commits](https://www.conventionalcommits.org/)：`feat: …`、`fix: …`、`test: …`、`docs: …`、`ci: …`、`chore: …`、`refactor: …`。
-2. 推送到 `main` 後，GitHub Actions（[ci.yml](.github/workflows/ci.yml)）會跑後端測試與前端 lint、測試、build、E2E；Cloud Build 同時自動部署到 Cloud Run。
+2. 推送到 `main` 後，GitHub Actions（[ci.yml](.github/workflows/ci.yml)）會跑後端測試與前端 lint、format:check、測試、build、E2E；Cloud Build trigger（只監看 `main`）同時自動部署到 Cloud Run。
 
 ## 目錄
 

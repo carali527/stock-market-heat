@@ -101,7 +101,7 @@ onBeforeUnmount(() => robots?.remove())
           <Star :size="14" />YOUR WATCHLIST
         </p>
         <h1 class="mt-2 text-3xl font-bold tracking-tight">我的自選股</h1>
-        <p class="mt-1 text-sm text-neutral-500">追蹤你關心的股票，以及今天符合的策略。</p>
+        <p class="mt-1 text-sm text-neutral-500">追蹤你關心的股票，以及符合的預設策略。</p>
       </div>
       <button
         v-if="!adding"
@@ -125,7 +125,7 @@ onBeforeUnmount(() => robots?.remove())
         <p class="text-2xl font-bold tabular-nums">{{ summary.count }} <span class="text-sm font-normal">檔</span></p>
       </div>
       <div class="border-l border-neutral-200 pl-8 dark:border-neutral-800">
-        <p class="text-xs text-neutral-500">今日上漲</p>
+        <p class="text-xs text-neutral-500">上漲檔數</p>
         <p class="text-2xl font-bold text-up tabular-nums">
           {{ summary.up }} <span class="text-sm font-normal text-neutral-900 dark:text-neutral-100">檔</span>
         </p>
@@ -173,7 +173,7 @@ onBeforeUnmount(() => robots?.remove())
               <th class="py-2.5 pr-3 text-right font-medium">漲跌幅</th>
               <th class="py-2.5 pr-3 text-right font-medium">量比</th>
               <th class="py-2.5 pr-3 pl-2 font-medium">關注度</th>
-              <th class="py-2.5 pr-3 font-medium">今天符合的策略</th>
+              <th class="py-2.5 pr-3 font-medium">符合的策略</th>
               <th class="py-2.5 pr-3 font-medium">備註</th>
               <th class="relative w-12 py-2.5 pr-4 font-medium"><span class="sr-only">移除</span></th>
             </tr>

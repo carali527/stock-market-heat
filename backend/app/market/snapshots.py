@@ -76,7 +76,8 @@ def load_recent_announcements(store: Store, day: str, parsers: dict[str, Any]) -
             raw = read_json(store, raw_path(source, d))
             if raw:
                 for a in parse(raw):
-                    items[a["id"]] = a
+                    if a["date"] <= day:  # 舊的 raw 檔可能混入晚於快照日期的公告，以公告本身的日期為準
+                        items[a["id"]] = a
     return sorted(items.values(), key=lambda a: (a["date"], a["time"], a["id"]), reverse=True)
 
 

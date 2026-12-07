@@ -58,7 +58,7 @@ watch(
         <p class="flex items-center gap-2 text-xs font-bold tracking-[0.18em] text-brand-600 dark:text-brand-100">
           <span class="h-px w-5 bg-current" />DAILY MARKET PULSE
         </p>
-        <h1 class="mt-2 text-3xl font-bold tracking-tight">今天，市場在關注什麼？</h1>
+        <h1 class="mt-2 text-3xl font-bold tracking-tight">市場在關注什麼？</h1>
         <p class="mt-1 text-sm text-neutral-500">從產業、量價到新聞，一眼掌握台股盤後熱度。</p>
       </div>
       <label
@@ -118,13 +118,13 @@ watch(
       <div class="space-y-5" :class="{ 'opacity-60 transition-opacity': market.loading }">
         <div class="grid gap-5 lg:grid-cols-2">
           <MarketSummary :overview="ov" />
-          <AiSummary :summary="ov.aiSummary" :is-history="isHistory" />
+          <AiSummary :summary="ov.aiSummary" :is-history="isHistory" :as-of="ov.asOf" />
         </div>
-        <IndustryHeatmap :industries="ov.industries" :date="isHistory ? ov.asOf : null" />
-        <MarketRanking :attention-top="ov.attentionTop" :rankings="ov.rankings" />
+        <IndustryHeatmap :industries="ov.industries" :date="isHistory ? ov.asOf : null" :as-of="ov.asOf" />
+        <MarketRanking :attention-top="ov.attentionTop" :rankings="ov.rankings" :as-of="ov.asOf" />
         <MarketNews :items="ov.news" :degraded="ov.degraded.news" />
         <div class="grid gap-5" :class="isHistory ? '' : 'lg:grid-cols-2'">
-          <AnnouncementList :total="ov.announcements.total" :items="ov.announcements.items" />
+          <AnnouncementList :as-of="ov.asOf" :total="ov.announcements.total" :items="ov.announcements.items" />
           <!-- Yahoo 沒有歷史資料，檢視歷史日期時隱藏 -->
           <YahooHot v-if="!isHistory" />
         </div>

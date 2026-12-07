@@ -117,8 +117,17 @@ export interface NewsItem {
   source: string
 }
 
+/** 盤後的當天收盤（SPEC §3.5）：富果日 K 的當天那一根；盤前、盤中、休市或富果還沒併入時為 null */
+export interface DayQuote {
+  date: string
+  close: number
+  change: number | null
+  changePct: number | null
+}
+
 export interface StockDetail extends StockRow {
   asOf: string
+  quote: DayQuote | null
   matchedPresets: string[]
   open: number | null
   high: number | null

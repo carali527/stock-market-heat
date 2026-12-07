@@ -7,6 +7,7 @@ import { fetchScreenerFields, runScreener } from '@/api/screener'
 import type { ScreenerField, ScreenerPreset, ScreenerQuery, ScreenerResult } from '@/api/types'
 import ConditionEditor from '@/components/screener/ConditionEditor.vue'
 import TextToFilter from '@/components/screener/TextToFilter.vue'
+import AsOfNote from '@/components/AsOfNote.vue'
 import StockTable from '@/components/StockTable.vue'
 import { useMarketStore } from '@/stores/market'
 import { useStrategiesStore } from '@/stores/strategies'
@@ -283,6 +284,7 @@ function saveStrategy(name: string) {
               >共 {{ result.total.toLocaleString() }} 筆符合</span
             >
           </h2>
+          <AsOfNote v-if="result" :as-of="result.asOf" />
           <div class="flex gap-2">
             <details class="group relative">
               <summary

@@ -59,12 +59,12 @@ test('首次造訪動線：首頁 → 關注度第 1 名 → 個股 K 線 → AI
 }) => {
   const { screenerPosts } = await mockAll(context)
 
-  // 1. 打開首頁：資料日期、漲跌家數、產業熱度、今日市場解讀立刻可見
+  // 1. 打開首頁：資料日期、漲跌家數、產業熱度、市場解讀立刻可見
   await page.goto('/')
-  await expect(page.getByText('資料截至 2026/11/30 收盤')).toBeVisible()
+  await expect(page.getByText('資料截至 2026/11/30 收盤').first()).toBeVisible()
   await expect(page.getByRole('img', { name: /上漲 \d+ 家/ })).toBeVisible()
   await expect(page.getByRole('heading', { name: '產業熱度' })).toBeVisible()
-  await expect(page.getByRole('heading', { name: '今日市場解讀' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: '市場解讀' })).toBeVisible()
 
   // 2. 關注度第 1 名：分數組成
   const ranking = page.locator('section', { has: page.getByRole('heading', { name: '市場排行' }) })

@@ -11,7 +11,7 @@ defineProps<{ initial: NewsItem[] }>()
 <template>
   <section class="card p-5">
     <SectionHeader title="市場新聞" :icon="Newspaper" />
-    <p v-if="!initial.length" class="mt-4 text-sm text-neutral-500">目前沒有新聞。</p>
+    <p v-if="!initial.length" class="mt-4 text-sm text-neutral-500">沒有新聞。</p>
     <ul v-else class="mt-3 divide-y divide-neutral-200 dark:divide-neutral-800">
       <li v-for="n in initial" :key="n.newsId">
         <a

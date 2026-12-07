@@ -239,7 +239,7 @@ def parse_holidays(rows: list[dict[str, Any]]) -> list[str]:
 
 
 def merge_holidays(existing: list[str], fetched: list[str]) -> list[str]:
-    """API 只提供當年度清單；以抓到的年份為準，其他年份保留舊資料。"""
+    """API 每次只回傳一個年度的清單（年份不固定）；以抓到的年份為準，其他年份保留舊資料。"""
     years = {d[:4] for d in fetched}
     kept = [d for d in existing if d[:4] not in years]
     return sorted(set(kept) | set(fetched))

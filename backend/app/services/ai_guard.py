@@ -20,11 +20,20 @@ from app.core.errors import ApiError
 from app.core.timeutil import TAIPEI
 
 
+# Cloud Run 網域對應時，Google 前端會把真實 IP 附加在 X-Forwarded-For 的最右邊；只信任這一層（§15.7）
+TRUSTED_PROXY_HOPS = 1
+
+
 def client_ip(request: Request) -> str:
-    """Cloud Run 會帶 X-Forwarded-For；第一個位址是使用者。可被偽造，所以只用於限流（§15.7）。"""
-    forwarded = request.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    """限流用的 IP（§15.7）。
+
+    X-Forwarded-For 左邊的位址是客戶端自己帶的，可以任意偽造，所以只取信任的代理附加的最後一個位址。
+    沒有這個 header（直接連線）時，用連線的位址。
+    """
+    values = request.headers.getlist("x-forwarded-for")
+    hops = [h.strip() for v in values for h in v.split(",") if h.strip()]
+    if len(hops) >= TRUSTED_PROXY_HOPS:
+        return hops[-TRUSTED_PROXY_HOPS]
     return request.client.host if request.client else "unknown"
 
 

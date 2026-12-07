@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { StockDetail } from '@/api/types'
+import AsOfNote from '../AsOfNote.vue'
 import { formatPct, formatPrice, formatRatio, trendClass } from '@/utils/format'
 
 // SPEC §3.5 關鍵指標卡：量比、RSI14、和 MA20／MA60 的距離、本益比、殖利率、52 週區間條。
-// ETF 只顯示價量相關的欄位
+// ETF 只顯示價量相關的欄位。數字依快照的資料日期
 const props = defineProps<{ stock: StockDetail }>()
 
 const metrics = computed(() => {
@@ -33,7 +34,10 @@ const position = computed(() => {
 
 <template>
   <section class="card p-5" aria-labelledby="metrics-title">
-    <h2 id="metrics-title" class="text-lg font-bold">關鍵指標</h2>
+    <div class="flex items-baseline justify-between gap-3">
+      <h2 id="metrics-title" class="text-lg font-bold">關鍵指標</h2>
+      <AsOfNote :as-of="props.stock.asOf" />
+    </div>
     <dl class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3">
       <div v-for="m in metrics" :key="m.label" class="rounded-lg bg-neutral-50 px-3 py-2 dark:bg-neutral-800/60">
         <dt class="text-[11px] text-neutral-500">{{ m.label }}</dt>

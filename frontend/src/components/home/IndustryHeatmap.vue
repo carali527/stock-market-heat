@@ -3,10 +3,11 @@ import { ArrowRight, Flame } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { IndustryHeat } from '@/api/types'
 import { formatPct, formatPrice, formatRatio, trendClass } from '@/utils/format'
+import AsOfNote from '../AsOfNote.vue'
 import SectionHeader from '../SectionHeader.vue'
 
-// SPEC §3.2 產業熱度格：顏色代表平均漲跌幅，大小與排序依成交值占比；點選後側欄顯示細節
-const props = defineProps<{ industries: IndustryHeat[]; date?: string | null }>()
+// SPEC §3.2 產業熱度格：顏色代表平均漲跌幅，大小與排序依成交值占比；點選後側欄顯示細節。資料依快照的資料日期
+const props = defineProps<{ industries: IndustryHeat[]; date?: string | null; asOf: string }>()
 const selectedCode = ref<string | null>(null)
 const selected = computed(
   () => props.industries.find((i) => i.code === selectedCode.value) ?? props.industries[0] ?? null,
@@ -53,7 +54,9 @@ function industryLink(code: string) {
 
 <template>
   <section class="card p-5">
-    <SectionHeader title="產業熱度" subtitle="顏色代表平均漲跌幅，格子大小依成交值占比" :icon="Flame" />
+    <SectionHeader title="產業熱度" subtitle="顏色代表平均漲跌幅，格子大小依成交值占比" :icon="Flame">
+      <AsOfNote :as-of="props.asOf" />
+    </SectionHeader>
     <div class="mt-4 grid gap-4 lg:grid-cols-[1fr_17rem]">
       <div class="grid auto-rows-[5.25rem] grid-cols-2 gap-1.5 sm:grid-cols-4 lg:grid-cols-6">
         <button

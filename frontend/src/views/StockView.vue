@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '@/api/client'
 import { fetchStock } from '@/api/stocks'
 import type { StockDetail } from '@/api/types'
+import AsOfNote from '@/components/AsOfNote.vue'
 import AiPanel from '@/components/stock/AiPanel.vue'
 import AnnouncementsCard from '@/components/stock/AnnouncementsCard.vue'
 import AttentionCard from '@/components/stock/AttentionCard.vue'
@@ -15,6 +16,7 @@ import RealtimePanel from '@/components/stock/RealtimePanel.vue'
 import { useWatchlistStore } from '@/stores/watchlist'
 import { decodeQuery } from '@/utils/screenerQuery'
 import { formatDate, formatLots, formatPct, formatPrice, formatValueYi, trendClass } from '@/utils/format'
+import { headline, type Headline } from '@/utils/stockHeadline'
 
 // SPEC §3.5 個股頁 `/stocks/:symbol?tab=overview|kline|realtime|ai`
 const TABS = [
@@ -41,6 +43,10 @@ const screen = computed(() => decodeQuery(typeof route.query.q === 'string' ? ro
 const stock = shallowRef<StockDetail | null>(null)
 const error = ref<string | null>(null)
 const loading = ref(false)
+
+// 頁首的收盤與漲跌（SPEC §3.5）：盤後採用當天收盤，否則沿用快照。模板只在 stock 有值時渲染，EMPTY 不會顯示
+const EMPTY_HEADLINE: Headline = { date: '', close: null, change: null, changePct: null }
+const head = computed(() => (stock.value ? headline(stock.value) : EMPTY_HEADLINE))
 
 async function load() {
   loading.value = true
@@ -131,15 +137,15 @@ const basics = computed(() => {
         <div class="flex items-center gap-5">
           <div class="text-right">
             <p class="flex items-baseline justify-end gap-3">
-              <span class="text-3xl font-bold tabular-nums">{{ formatPrice(stock.close) }}</span>
-              <span class="flex items-center gap-0.5 font-semibold tabular-nums" :class="trendClass(stock.change)">
-                <ArrowUpRight v-if="(stock.change ?? 0) > 0" :size="18" />
-                <ArrowDownRight v-else-if="(stock.change ?? 0) < 0" :size="18" />
-                {{ stock.change == null ? '' : `${stock.change > 0 ? '+' : ''}${stock.change.toFixed(2)}` }}
-                （{{ formatPct(stock.changePct) }}）
+              <span class="text-3xl font-bold tabular-nums">{{ formatPrice(head.close) }}</span>
+              <span class="flex items-center gap-0.5 font-semibold tabular-nums" :class="trendClass(head.change)">
+                <ArrowUpRight v-if="(head.change ?? 0) > 0" :size="18" />
+                <ArrowDownRight v-else-if="(head.change ?? 0) < 0" :size="18" />
+                {{ head.change == null ? '' : `${head.change > 0 ? '+' : ''}${head.change.toFixed(2)}` }}
+                （{{ formatPct(head.changePct) }}）
               </span>
             </p>
-            <p class="text-xs text-neutral-500">{{ formatDate(stock.asOf) }} 收盤</p>
+            <p class="text-xs text-neutral-500">{{ formatDate(head.date) }} 收盤</p>
           </div>
           <button
             type="button"
@@ -190,7 +196,10 @@ const basics = computed(() => {
             <KlinePanel v-if="tab === 'kline'" :symbol="stock.symbol" />
             <template v-else>
               <section class="card p-5">
-                <h2 class="text-lg font-bold">今日行情</h2>
+                <div class="flex items-baseline justify-between gap-3">
+                  <h2 class="text-lg font-bold">行情</h2>
+                  <AsOfNote :as-of="stock.asOf" />
+                </div>
                 <dl class="mt-3 grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
                   <div v-for="b in basics" :key="b.label">
                     <dt class="text-xs text-neutral-500">{{ b.label }}</dt>
@@ -218,7 +227,14 @@ const basics = computed(() => {
           :snapshot-change="stock.change"
         />
 
-        <AiPanel v-else :key="stock.symbol" :symbol="stock.symbol" :name="stock.name" :screen="screen" />
+        <AiPanel
+          v-else
+          :key="stock.symbol"
+          :symbol="stock.symbol"
+          :name="stock.name"
+          :as-of="stock.asOf"
+          :screen="screen"
+        />
       </div>
     </template>
   </main>
