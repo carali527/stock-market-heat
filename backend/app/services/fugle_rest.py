@@ -35,7 +35,12 @@ MINUTE_TF = ("1", "5", "15", "30", "60")
 TIMEFRAMES = DAILY_TF + MINUTE_TF
 MAX_CHUNK_DAYS = 364
 MAX_MINUTE_RANGE_DAYS = 31
+# 日／週／月 K 的查詢區間上限（約 6 年，比 UI 最長的 3 年預設區間寬，留一點餘裕）：區間越長，一次請求扣掉的富果額度越多（SPEC §8.1）
+MAX_DAILY_RANGE_DAYS = 2191
 RATE_PER_MINUTE = 55
+# 每個 IP 每分鐘最多幾次「真的打到富果」的呼叫；快取命中不算（SPEC §11.1、ADR 0019）
+IP_CALLS_PER_MINUTE = 10
+IP_BUDGET_MAX_KEYS = 5000  # 記憶體中最多保留幾個 IP 的計數，超過時淘汰最久沒用的
 MINUTE_CACHE_OPEN_SECONDS = 30
 MINUTE_CACHE_CLOSED_SECONDS = 600
 # 日／週／月 K：區間包含今天時，今天那一根盤後才會併入，只快取一分鐘；區間全在過去時快取到快照更新，這裡只是上限（ADR 0018）
@@ -79,11 +84,32 @@ class TokenBucket:
         return self.tokens
 
 
+class IpBudget:
+    """每個 IP 各自的 token bucket（SPEC §11.1）。一個 IP 最多只能用掉全站額度的一部分，其他人不會被它擠光。"""
+
+    def __init__(self, per_minute: int, clock: Callable[[], float] = time.monotonic) -> None:
+        self.per_minute = per_minute
+        self._clock = clock
+        self._buckets: OrderedDict[str, TokenBucket] = OrderedDict()
+
+    def try_take(self, ip: str, n: int) -> float:
+        """拿得到回傳 0；拿不到回傳要等幾秒。"""
+        bucket = self._buckets.get(ip)
+        if bucket is None:
+            bucket = TokenBucket(self.per_minute, self._clock)
+            self._buckets[ip] = bucket
+            while len(self._buckets) > IP_BUDGET_MAX_KEYS:
+                self._buckets.popitem(last=False)
+        else:
+            self._buckets.move_to_end(ip)
+        return bucket.try_take(n)
+
+
 def default_range(tf: str, latest: date) -> tuple[date, date]:
-    """SPEC §3.5：日 K 約 6 個月、分 K 為當日；週 K 2 年、月 K 5 年。"""
+    """SPEC §3.5：日 K 約 6 個月、分 K 為當日；週 K 2 年、月 K 3 年（省略 from／to 時的 API 預設）。"""
     if tf in MINUTE_TF:
         return latest, latest
-    days = {"D": 183, "W": 730, "M": 1826}[tf]
+    days = {"D": 183, "W": 730, "M": 1096}[tf]
     return latest - timedelta(days=days), latest
 
 
@@ -138,6 +164,7 @@ class CandleService:
         self._fetch = fetch or self._http_fetch
         self._clock = clock
         self.bucket = TokenBucket(RATE_PER_MINUTE, clock)
+        self.ip_budget = IpBudget(IP_CALLS_PER_MINUTE, clock)
         self._cache: OrderedDict[tuple, tuple[float, list[dict[str, Any]]]] = OrderedDict()
         self._inflight: dict[tuple, asyncio.Future] = {}
         self._quote_cache: OrderedDict[tuple[str, str], tuple[float, dict[str, Any] | None]] = OrderedDict()
@@ -218,11 +245,14 @@ class CandleService:
         snapshot_date: str,
         market_open: bool,
         today: date | None = None,
+        ip: str | None = None,
     ) -> list[dict[str, Any]]:
         if not self.api_key:
             raise ApiError(503, "SERVICE_UNAVAILABLE", "K 線服務尚未設定，請稍後再試")
         if tf in MINUTE_TF and (end - start).days >= MAX_MINUTE_RANGE_DAYS:
             raise ApiError(422, "VALIDATION_ERROR", f"分 K 查詢區間最多 {MAX_MINUTE_RANGE_DAYS} 天")
+        if tf in DAILY_TF and (end - start).days > MAX_DAILY_RANGE_DAYS:
+            raise ApiError(422, "VALIDATION_ERROR", "日、週、月 K 查詢區間最多 6 年")
 
         today = today or datetime.now(TAIPEI).date()
         minute = tf in MINUTE_TF
@@ -250,6 +280,16 @@ class CandleService:
                 for s, e in chunks(start, end)
             ]
 
+        # 先檢查每個 IP 的額度，再檢查全站額度：被 IP 擋下的請求不會用掉全站的額度
+        if ip is not None:
+            wait = self.ip_budget.try_take(ip, len(requests))
+            if wait:
+                raise ApiError(
+                    429,
+                    "RATE_LIMITED",
+                    "K 線查詢太頻繁，請稍後再試",
+                    {"Retry-After": str(math.ceil(wait))},
+                )
         wait = self.bucket.try_take(len(requests))
         if wait:
             raise ApiError(

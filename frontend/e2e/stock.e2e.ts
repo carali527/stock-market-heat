@@ -130,6 +130,33 @@ test('收盤後的即時分頁改用 REST 並標示非即時', async ({ context,
   expect(stats.opened).toBe(0)
 })
 
+test('盤中即時分頁：REST 備援更新失敗時保留上一次的圖', async ({ context, page }) => {
+  await mockApi(context)
+  let failing = false
+  await context.route(/\/api\/stocks\/\w+\/candles/, (r) =>
+    failing
+      ? r.fulfill({
+          status: 429,
+          json: { error: { code: 'RATE_LIMITED', message: 'K 線查詢太頻繁，請稍後再試', requestId: 'x' } },
+        })
+      : r.fulfill({ json: candles1m }),
+  )
+  // 非即時備援每 30 秒輪詢一次：用假時鐘推進，不必真的等 30 秒
+  await page.clock.install()
+  await page.goto('/stocks/2330?tab=realtime')
+  const chart = page.getByRole('img', { name: '即時走勢圖' })
+  await expect(chart).toBeVisible()
+
+  failing = true
+  await page.clock.runFor(30_000)
+  await expect(page.getByText('更新失敗：K 線查詢太頻繁，請稍後再試')).toBeVisible()
+  await expect(chart).toBeVisible()
+
+  failing = false
+  await page.clock.runFor(30_000)
+  await expect(page.getByText('更新失敗')).toHaveCount(0)
+})
+
 test('多分頁：只有一條連線，最近看的 2 檔即時，第 3 檔名額已滿；切換時連線跟著移動', async ({ context }) => {
   await controllableVisibility(context)
   await mockApi(context)

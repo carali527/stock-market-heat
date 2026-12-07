@@ -22,5 +22,6 @@
 - [0016. 財經新聞改用 Yahoo股市 RSS 列表，不計入關注度](0016-yahoo-rss-news-list.md)
 - [0017. 個股收盤價盤後改用富果日 K](0017-after-close-quote-from-fugle.md)
 - [0018. 日 K 快取：區間包含今天時只快取 60 秒](0018-daily-candle-cache-live-window.md)
+- [0019. K 線端點：區間上限與每 IP 配額](0019-candle-endpoint-limits.md)
 
 新的技術決定照 [0000-template.md](0000-template.md) 新增，並同步更新 SPEC §15。

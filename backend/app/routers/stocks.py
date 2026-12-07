@@ -9,6 +9,7 @@ from app.core.errors import ApiError
 from app.core.timeutil import market_status, now_taipei
 from app.routers.market import Snapshots
 from app.services import views
+from app.services.ai_guard import client_ip
 from app.services.announcements import find_announcement
 from app.services.fugle_rest import CandleService, default_range
 from app.services.snapshots import Snapshot, SnapshotService
@@ -101,6 +102,13 @@ async def candles(
         raise ApiError(422, "VALIDATION_ERROR", "開始日期不能晚於結束日期")
     service: CandleService = request.app.state.candles
     rows = await service.candles(
-        row["symbol"], tf, start, end, snapshot_date=snap.date, market_open=status == "open", today=now.date()
+        row["symbol"],
+        tf,
+        start,
+        end,
+        snapshot_date=snap.date,
+        market_open=status == "open",
+        today=now.date(),
+        ip=client_ip(request),
     )
     return {"symbol": row["symbol"], "tf": tf, "from": start.isoformat(), "to": end.isoformat(), "candles": rows}

@@ -1,5 +1,5 @@
 import asyncio
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -40,10 +40,17 @@ TODAY = date(2026, 12, 2)
 
 
 def get(
-    service, tf="D", start=date(2026, 6, 1), end=date(2026, 11, 30), market_open=False, snapshot="2026-11-30", today=TODAY
+    service,
+    tf="D",
+    start=date(2026, 6, 1),
+    end=date(2026, 11, 30),
+    market_open=False,
+    snapshot="2026-11-30",
+    today=TODAY,
+    ip=None,
 ):
     return asyncio.run(
-        service.candles("2330", tf, start, end, snapshot_date=snapshot, market_open=market_open, today=today)
+        service.candles("2330", tf, start, end, snapshot_date=snapshot, market_open=market_open, today=today, ip=ip)
     )
 
 
@@ -135,6 +142,7 @@ def test_default_ranges():
     latest = date(2026, 11, 30)
     assert fr.default_range("1", latest) == (latest, latest)
     assert fr.default_range("D", latest)[0] == date(2026, 5, 31)
+    assert fr.default_range("M", latest)[0] == date(2023, 11, 30)  # 月 K 預設近 3 年，和 UI 一致
 
 
 # ---------- 當天分 K 走 intraday（2026-12-02 實測：歷史端點收盤後一段時間內查不到當天） ----------
@@ -317,3 +325,84 @@ def test_daily_range_in_the_past_is_cached_for_a_day():
     clock.now += 3600
     get(service, **args)
     assert len(calls) == 2
+
+
+END = date(2026, 11, 30)
+
+
+def test_daily_range_longer_than_six_years_is_rejected():
+    service, calls, _ = make_service()
+    with pytest.raises(ApiError) as err:
+        get(service, start=END - timedelta(days=fr.MAX_DAILY_RANGE_DAYS + 1), end=END)
+    assert err.value.status_code == 422
+    assert calls == []
+
+
+def test_six_year_daily_range_is_allowed():
+    service, calls, _ = make_service()
+    start = END - timedelta(days=fr.MAX_DAILY_RANGE_DAYS)
+    assert get(service, start=start, end=END)
+    assert len(calls) == len(fr.chunks(start, END))
+
+
+def test_six_year_daily_range_fits_in_one_ip_budget():
+    # 區間上限要保證：一個請求扣掉的段數，不會超過單一 IP 每分鐘的額度，否則那個 IP 永遠拿不到資料
+    assert len(fr.chunks(END - timedelta(days=fr.MAX_DAILY_RANGE_DAYS), END)) <= fr.IP_CALLS_PER_MINUTE
+
+
+def _distinct_range(i):
+    """每個 i 都是不同的區間（快取不會命中），而且只要一次富果呼叫。"""
+    return dict(start=date(2026, 1, 1) + timedelta(days=i), end=END)
+
+
+def test_repeated_range_from_one_ip_costs_one_call():
+    service, calls, _ = make_service()
+    for _ in range(30):
+        get(service, ip="1.1.1.1")
+    assert len(calls) == 1
+
+
+def test_one_ip_is_limited_per_minute_on_upstream_calls():
+    service, calls, _ = make_service()
+    for i in range(fr.IP_CALLS_PER_MINUTE):
+        get(service, ip="1.1.1.1", **_distinct_range(i))
+    with pytest.raises(ApiError) as err:
+        get(service, ip="1.1.1.1", **_distinct_range(fr.IP_CALLS_PER_MINUTE))
+    assert err.value.status_code == 429
+    assert int(err.value.headers["Retry-After"]) >= 1
+    assert len(calls) == fr.IP_CALLS_PER_MINUTE
+
+
+def test_other_ips_are_not_affected_by_one_ip_budget():
+    service, calls, _ = make_service()
+    for i in range(fr.IP_CALLS_PER_MINUTE):
+        get(service, ip="1.1.1.1", **_distinct_range(i))
+    get(service, ip="2.2.2.2", start=date(2026, 3, 1), end=END)
+    assert len(calls) == fr.IP_CALLS_PER_MINUTE + 1
+
+
+def test_ip_budget_refills_after_a_minute():
+    service, calls, clock = make_service()
+    for i in range(fr.IP_CALLS_PER_MINUTE):
+        get(service, ip="1.1.1.1", **_distinct_range(i))
+    clock.now += 60
+    get(service, ip="1.1.1.1", **_distinct_range(fr.IP_CALLS_PER_MINUTE))
+    assert len(calls) == fr.IP_CALLS_PER_MINUTE + 1
+
+
+def test_ip_rejected_request_does_not_spend_the_global_bucket():
+    service, _, _ = make_service()
+    for i in range(fr.IP_CALLS_PER_MINUTE):
+        get(service, ip="1.1.1.1", **_distinct_range(i))
+    before = service.bucket.available()
+    with pytest.raises(ApiError):
+        get(service, ip="1.1.1.1", **_distinct_range(fr.IP_CALLS_PER_MINUTE))
+    assert service.bucket.available() == pytest.approx(before)
+
+
+def test_requests_without_ip_only_use_the_global_bucket():
+    # 內部呼叫（AI 的 K 線、盤後收盤價）沒有 IP，不受每 IP 額度限制，仍受全站額度限制
+    service, calls, _ = make_service()
+    for i in range(fr.IP_CALLS_PER_MINUTE + 5):
+        get(service, **_distinct_range(i))
+    assert len(calls) == fr.IP_CALLS_PER_MINUTE + 5

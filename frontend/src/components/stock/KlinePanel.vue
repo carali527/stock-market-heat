@@ -1,30 +1,20 @@
 <script setup lang="ts">
 import { Clock, RotateCw } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { RANGE_PRESETS, TIMEFRAMES, isoDate, useCandles, useKlineRange } from '@/composables/useKline'
 import { isIntraday } from '@/utils/chart'
 import CandleChart from './CandleChart.vue'
 
-// SPEC §3.5 K 線分頁：日／週／月 K 與 1、5、15、30、60 分 K；可以選日期區間
+// SPEC §3.5 K 線分頁：日／週／月 K 與 1、5、15、30、60 分 K；日、週、月 K 只能選預設區間，分 K 可以選一天
 const props = defineProps<{ symbol: string }>()
 
 const today = isoDate(new Date())
-const { tf, preset, day, range, setTimeframe, setCustom } = useKlineRange(today)
+const { tf, preset, day, range, setTimeframe } = useKlineRange(today)
 const { candles, loading, error, reload } = useCandles(() => props.symbol, tf, range)
 const intraday = computed(() => isIntraday(tf.value))
 
-const customFrom = ref('')
-const customTo = ref(today)
-function applyCustom() {
-  if (customFrom.value && customTo.value && customFrom.value <= customTo.value)
-    setCustom(customFrom.value, customTo.value)
-}
 function onPreset(event: Event) {
-  const value = (event.target as HTMLSelectElement).value
-  if (value === 'custom') {
-    customFrom.value ||= range.value.from ?? ''
-    preset.value = 'custom'
-  } else preset.value = value as typeof preset.value
+  preset.value = (event.target as HTMLSelectElement).value as typeof preset.value
 }
 </script>
 
@@ -71,32 +61,7 @@ function onPreset(event: Event) {
             @change="onPreset"
           >
             <option v-for="p in RANGE_PRESETS" :key="p.key" :value="p.key">{{ p.label }}</option>
-            <option value="custom">自訂區間</option>
           </select>
-          <template v-if="preset === 'custom'">
-            <input
-              v-model="customFrom"
-              type="date"
-              aria-label="開始日期"
-              :max="customTo"
-              class="rounded-lg border border-neutral-200 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900"
-            />
-            <span class="text-neutral-400">–</span>
-            <input
-              v-model="customTo"
-              type="date"
-              aria-label="結束日期"
-              :max="today"
-              class="rounded-lg border border-neutral-200 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900"
-            />
-            <button
-              type="button"
-              class="rounded-lg bg-brand-600 px-3 py-1 font-semibold text-white"
-              @click="applyCustom"
-            >
-              套用
-            </button>
-          </template>
         </template>
       </div>
     </div>

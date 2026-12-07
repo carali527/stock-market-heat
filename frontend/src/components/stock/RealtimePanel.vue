@@ -110,13 +110,23 @@ const reason = computed(() => {
     </div>
 
     <div class="mt-4">
-      <p v-if="rest.error.value && !isLive" role="alert" class="grid h-[360px] place-items-center text-sm">
+      <p
+        v-if="rest.error.value && !isLive && !candles.length"
+        role="alert"
+        class="grid h-[360px] place-items-center text-sm"
+      >
         {{ rest.error.value }}
       </p>
       <p v-else-if="!candles.length" class="grid h-[360px] place-items-center text-sm text-neutral-500">
         {{ rest.loading.value ? '載入中…' : '目前沒有分 K 資料' }}
       </p>
-      <LineChart v-else :candles="candles" />
+      <template v-else>
+        <!-- 重新整理失敗時保留上一次成功的圖，只標示更新失敗，不把整張圖換成錯誤文字 -->
+        <p v-if="rest.error.value && !isLive" role="status" class="mb-2 text-xs text-amber-800 dark:text-amber-300">
+          更新失敗：{{ rest.error.value }}（圖表是上一次成功的資料）
+        </p>
+        <LineChart :candles="candles" />
+      </template>
     </div>
   </section>
 </template>

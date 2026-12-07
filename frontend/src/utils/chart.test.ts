@@ -34,12 +34,11 @@ describe('useKlineRange (SPEC §3.5：預設日 K 約 6 個月、分 K 為當日
     expect(k.range.value).toEqual({ from: '2026-11-27', to: '2026-11-27' })
   })
 
-  it('switches presets with the timeframe and supports custom ranges over a year', () => {
+  it('switches presets with the timeframe; the longest preset is three years', () => {
     const k = useKlineRange('2026-11-30')
     k.setTimeframe('M')
-    expect(k.preset.value).toBe('5y')
-    k.setCustom('2023-01-01', '2026-11-30')
-    expect(k.range.value).toEqual({ from: '2023-01-01', to: '2026-11-30' })
+    expect(k.preset.value).toBe('3y')
+    expect(k.range.value).toEqual({ from: '2023-11-30', to: '2026-11-30' })
     expect(presetRange('1y', '2026-02-28')).toEqual({ from: '2025-02-28', to: '2026-02-28' })
   })
 })

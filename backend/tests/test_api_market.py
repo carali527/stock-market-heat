@@ -221,8 +221,9 @@ class FakeCandles:
     def __init__(self):
         self.calls = []
 
-    async def candles(self, symbol, tf, start, end, *, snapshot_date, market_open, today=None):
+    async def candles(self, symbol, tf, start, end, *, snapshot_date, market_open, today=None, ip=None):
         self.calls.append((symbol, tf, start.isoformat(), end.isoformat(), snapshot_date, today))
+        self.ips = [*getattr(self, "ips", []), ip]
         return [{"time": end.isoformat(), "open": 1, "high": 1, "low": 1, "close": 1, "volume": 1}]
 
 
@@ -231,6 +232,7 @@ def test_candles_endpoint_defaults_and_validation(api):
     api.app.state.candles = fake
     body = api.get("/api/stocks/2330/candles?tf=D").json()
     assert body["tf"] == "D" and body["candles"] and fake.calls[0][4] == "2026-11-30"
+    assert fake.ips[0] == "testclient"  # 路由把限流用的 IP 傳給 K 線服務
     from app.core.timeutil import now_taipei
 
     assert fake.calls[0][5] == now_taipei().date()  # 用台北日期決定「今天」的分 K 走 intraday
