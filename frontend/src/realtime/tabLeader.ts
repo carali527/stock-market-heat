@@ -18,6 +18,8 @@ export interface LeaderMessage {
   type: LeaderMessageType
   from: string
   term?: Term
+  /** leader-release 因為 request-leader 而讓出時，指定接手的分頁（發出請求的分頁） */
+  to?: string
 }
 
 export interface LeaderEnv {
@@ -33,6 +35,7 @@ export function isLeaderMessage(raw: unknown): raw is LeaderMessage {
   if (!raw || typeof raw !== 'object') return false
   const m = raw as Partial<LeaderMessage>
   if (typeof m.type !== 'string' || !LEADER_TYPES.has(m.type) || typeof m.from !== 'string') return false
+  if (m.to !== undefined && typeof m.to !== 'string') return false
   if (m.term === undefined) return true
   return typeof m.term?.counter === 'number' && typeof m.term?.ownerId === 'string'
 }
@@ -101,16 +104,19 @@ export class TabLeader {
     if (message.type === 'request-leader') {
       if (this.role !== 'leader') return
       if (this.env.isVisible()) this.suspended = true
-      this.release()
+      this.release(message.from)
       return
     }
     if (message.type === 'leader-release') {
       // 只處理和目前已知 leader 完全相同的任期；延遲送達的舊訊息直接忽略
       if (!message.term || !this.knownTerm || compareTerm(message.term, this.knownTerm) !== 0) return
       this.lastHeartbeatAt = null
-      this.suspended = false
       this.term = null
       this.emit()
+      // 因 request-leader 讓出：只有發出請求的分頁爭取，其他可見的分頁維持 suspended、等它的 leader-announcement。
+      // 否則其他可見的 follower 會和請求的分頁隨機競爭，連線就不一定跟著使用者移動
+      if (message.to !== undefined && message.to !== this.id) return
+      this.suspended = false
       if (this.env.isVisible()) this.scheduleClaim()
       return
     }
@@ -212,8 +218,10 @@ export class TabLeader {
     if (changed) this.emit()
   }
 
-  private release() {
-    if (this.role === 'leader' && this.term) this.env.post({ type: 'leader-release', from: this.id, term: this.term })
+  private release(to?: string) {
+    if (this.role === 'leader' && this.term) {
+      this.env.post({ type: 'leader-release', from: this.id, term: this.term, ...(to === undefined ? {} : { to }) })
+    }
     this.becomeFollower()
   }
 

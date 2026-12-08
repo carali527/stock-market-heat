@@ -807,10 +807,10 @@ Vue 3、Vite、TypeScript、Pinia、Tailwind v4、lightweight-charts、Vitest（
 
   | 訊息 | 何時送出 | 收到時的處理 |
   |---|---|---|
-  | `request-leader` | 分頁變成可見時，或使用者開啟即時功能時 | 目前的 leader 讓出（送出 `leader-release`），轉為 follower；如果讓出的 leader 本身是可見的，標記為 suspended |
+  | `request-leader` | 分頁變成可見時，或使用者開啟即時功能時 | 目前的 leader 讓出（送出 `leader-release`，並用 `to` 指定發出請求的分頁），轉為 follower；如果讓出的 leader 本身是可見的，標記為 suspended |
   | `leader-announcement` | 分頁剛成為 leader 時 | 記錄這個任期，轉為 follower |
   | `leader-heartbeat` | leader 每 **1 秒**送一次 | 更新「最後一次看到心跳的時間」，重設失效計時器；如果自己是任期較舊的 leader，就退位 |
-  | `leader-release` | leader 主動讓出，或分頁關閉、元件卸載時 | 只有任期和目前已知的 leader **完全相同**時才處理，延遲送達的舊訊息直接忽略。處理方式：清除 leader，可見的分頁準備爭取 leader |
+  | `leader-release` | leader 主動讓出，或分頁關閉、元件卸載時 | 只有任期和目前已知的 leader **完全相同**時才處理，延遲送達的舊訊息直接忽略。處理方式：清除 leader。若帶有 `to`（因 `request-leader` 而讓出），只有 `to` 指定的分頁爭取 leader，其他分頁維持 follower、等它的 `leader-announcement`；沒有 `to`（分頁關閉、停用）時，可見的分頁準備爭取 leader |
 
 - **爭取 leader**：
   - 先等 200ms，再加上 0–200ms 的隨機延遲，降低多個分頁同時爭取的機率。
@@ -862,6 +862,7 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 - **單元測試**（Vitest，使用 fake timers，並模擬 BroadcastChannel 和 visibilityState）：
   - 單一分頁啟用後，成為 leader。
   - 第二個分頁變成可見時，leader 轉移過去，原本的 leader 讓出。
+  - 多個分頁都可見時，切換到其中一個，只有它爭取 leader（其他可見的 follower 不搶）。
   - leader 停止心跳 3 秒後，可見的 follower 接手。
   - 舊任期延遲送達的 `leader-release` 不會打斷目前的 leader。
   - 兩個分頁幾乎同時爭取時，最後只剩一個 leader。

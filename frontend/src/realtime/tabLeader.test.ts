@@ -13,14 +13,14 @@ interface Tab {
 let bus: Bus
 let storage: MemoryStorage
 
-function tab(id: string, visible = true): Tab {
+function tab(id: string, visible = true, random: () => number = () => 0.5): Tab {
   const channel = bus.channel()
   const t: Tab = { channel, visible, leader: null as unknown as TabLeader }
   t.leader = new TabLeader(id, {
     post: (m) => channel.postMessage(m),
     isVisible: () => t.visible,
     storage,
-    random: () => 0.5,
+    random,
   })
   channel.addEventListener('message', (e) => {
     if (isLeaderMessage(e.data)) t.leader.handle(e.data)
@@ -63,6 +63,39 @@ describe('TabLeader', () => {
     expect(leaders(a, b)).toEqual(['b'])
     expect(a.channel.sent.some((m) => (m as { type: string }).type === 'leader-release')).toBe(true)
     expect(b.leader.term!.counter).toBeGreaterThan(1)
+  })
+
+  it('a handover goes only to the tab that asked, even when another visible follower would claim sooner', async () => {
+    const a = tab('a')
+    const b = tab('b', true, () => 0) // 可見的 follower，隨機延遲最短
+    const c = tab('c', true, () => 0.9) // 之後才切過來，延遲最長
+    a.leader.setEnabled(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    b.leader.setEnabled(true) // a 讓出給 b
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(leaders(a, b, c)).toEqual(['b'])
+
+    c.leader.setEnabled(true) // c 要求 leader；a 也是可見的 follower，不能搶走
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(leaders(a, b, c)).toEqual(['c'])
+  })
+
+  it('if the requesting tab hides before taking over, a visible follower takes over after the stale window', async () => {
+    const a = tab('a')
+    const b = tab('b', true, () => 0)
+    const c = tab('c', true, () => 0.9)
+    a.leader.setEnabled(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    b.leader.setEnabled(true)
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(leaders(a, b, c)).toEqual(['b'])
+
+    c.leader.setEnabled(true)
+    c.visible = false // 還沒接手就隱藏：取消爭取
+    c.leader.onVisibilityChange()
+    await vi.advanceTimersByTimeAsync(STALE_MS + 1000)
+    expect(leaders(a, b, c)).toHaveLength(1)
+    expect(leaders(a, b, c)).not.toContain('c')
   })
 
   it('a visible follower takes over 3 seconds after the leader stops heartbeating', async () => {
