@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Clock, RotateCw } from 'lucide-vue-next'
+import { ChevronDown, Clock, RotateCw } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { RANGE_PRESETS, TIMEFRAMES, isoDate, useCandles, useKlineRange } from '@/composables/useKline'
 import { isIntraday } from '@/utils/chart'
@@ -49,19 +49,26 @@ function onPreset(event: Event) {
             v-model="day"
             type="date"
             :max="today"
-            class="rounded-lg border border-neutral-200 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900"
+            class="rounded-lg border border-neutral-200 bg-white px-2 py-1 outline-none focus:border-brand-500 dark:border-neutral-700 dark:bg-neutral-900"
           />
           <span v-if="!day" class="text-xs text-neutral-500">預設為當日</span>
         </template>
         <template v-else>
-          <select
-            :value="preset"
-            aria-label="K 線區間"
-            class="rounded-lg border border-neutral-200 bg-white px-2 py-1 dark:border-neutral-700 dark:bg-neutral-900"
-            @change="onPreset"
-          >
-            <option v-for="p in RANGE_PRESETS" :key="p.key" :value="p.key">{{ p.label }}</option>
-          </select>
+          <div class="relative">
+            <select
+              :value="preset"
+              aria-label="K 線區間"
+              class="appearance-none h-8 rounded-lg border border-neutral-200 bg-white py-1 pr-8 pl-2 outline-none focus:border-brand-500 dark:border-neutral-700 dark:bg-neutral-900"
+              @change="onPreset"
+            >
+              <option v-for="p in RANGE_PRESETS" :key="p.key" :value="p.key">{{ p.label }}</option>
+            </select>
+            <ChevronDown
+              :size="16"
+              class="pointer-events-none absolute top-1/2 right-2 -translate-y-1/2 text-neutral-400"
+              aria-hidden="true"
+            />
+          </div>
         </template>
       </div>
     </div>
