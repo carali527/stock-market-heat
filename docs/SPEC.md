@@ -1,10 +1,5 @@
 # stock-market-heat 產品與技術規格（Spec）
 
-- 版本：v0.10（K 線分頁只列 5、60 分 K；移除「近 5 年」，月 K 預設改為近 3 年）；v0.8 的 K 線端點限制見 ADR 0019，日 K 快取見 ADR 0018
-- 狀態：已上線（https://cara.tw）
-
----
-
 ## 1. 背景與目標
 
 ### 1.1 一句話定位
@@ -366,14 +361,15 @@ stock-market-heat/
   backend/
     app/
       main.py            # 建立 app、lifespan、註冊 router；SPA fallback 最後註冊
-      core/              # 設定、時間（Asia/Taipei）、代碼正規化、錯誤格式、request id、限流
-      routers/           # market, stocks, screener, realtime, ai, rankings, seo, spa
-      services/          # 快照載入、篩選、富果 REST/WS 客戶端、Gemini、Yahoo
-      market/            # sources/, store.py, indicators.py, builder.py, jobs/daily.py, jobs/backfill.py
+      core/              # 設定、時間（Asia/Taipei）、錯誤格式、request id
+      routers/           # market, stocks, screener, realtime, ai, rankings, seo, health, spa
+      services/          # 快照載入、篩選、富果 REST/WS 客戶端、Gemini、AI 限流、Yahoo、公告查詢
+      market/            # sources/, store.py, normalize.py, indicators.py, builder.py, snapshots.py, industries.py, presets.json, ai_daily.py, jobs/daily.py, jobs/backfill.py
     tests/
     requirements.txt
     requirements-dev.txt
   frontend/              # Vue 3 + Vite
+  .github/workflows/ci.yml  # 推送到 main 的 CI（§12.2）
   docs/adr/
   infra/                 # 建立 GCP 資源的 gcloud 指令
   Dockerfile             # 服務和兩個 Job 共用同一個 image
@@ -425,6 +421,7 @@ snapshot/{YYYY-MM-DD}.json.gz            # API 使用的完整快照
 snapshot/latest.json                     # {"date": "...", "path": "...", "builtAt": "..."}
 snapshot/index.json                      # 可查詢的快照日期清單（新到舊），供「查看歷史日期」使用
 ai/market-daily/{YYYY-MM-DD}.json        # 市場解讀
+backfill/candles/{symbol}.json.gz       # 回補中間結果：每檔的日 K，轉成 daily 前先存這裡
 backfill/checkpoint.json
 ```
 
@@ -509,6 +506,7 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
   - 實測：櫃買在當天傍晚已更新（12/07 16:02 已是 12/07）。證交所 `STOCK_DAY_ALL` 在 12/07 21:00 仍是 12/04；但 12/08 07:01 建立的 12/07 快照已確認上市、上櫃都是 12/07，所以證交所最晚在 12/08 07:00 前已更新。更早的單次觀察（隔天 12:14 才更新）與此不一致，以這些紀錄為準。
   - 產生快照要求上市、上櫃的資料日期相同，不同時回傳 `not_ready`（`daily.py`）。因此 13:00–16:00 每小時與 18:00、21:00、07:00 的排程都可能成功；已成功的快照不會被重複產生。快照已存在、市場解讀還沒成功時，會改為重新產生解讀（`ai_retried`，見 §7.1）。
 - **接受的資料日期**：今天，或今天之前最近一個交易日（中間只隔休市日也算）。後者讓隔天中午之後能補產生前一個交易日的快照；更舊的資料視為交易所尚未更新。`latest.json` 只會往後移（日期比目前的舊就不更新），補產生不會讓網站倒退。
+  - 本機開發可以加 `--allow-past`（`python -m app.market.jobs.daily --allow-past`），接受交易所目前提供的最新一天，即使不是今天。
 - **冪等**：`daily/{date}` 已經存在時，跳過正規化。快照已經存在時直接結束（`already_done`），但市場解讀還沒成功時例外，見 §7.1 步驟 2。可以用 `--force` 強制重建。
 - **休市日**：資料是前一個交易日、而且已經有快照時，直接結束並記錄 log（`休市` 或 `交易所尚未更新`），不算錯誤；但市場解讀還沒成功時例外，見 §7.1 步驟 2。
 - **單一來源失敗**：例如月營收失敗時，沿用前一期的資料，並在快照標記 `stale_sources`。只有日成交失敗才算整個 Job 失敗。
@@ -662,7 +660,7 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
   - `limit` 最多 200。
   - 條件最多 10 個。
   - `includeEtf` 預設為 `false`。
-- **驗證**：使用 Pydantic。驗證失敗時回傳 422 和中文訊息。
+- **驗證**：後端手動檢查（`backend/app/services/screener.py` 的 `validate`），不使用 Pydantic 模型。驗證失敗時回傳 422 和中文訊息。
 - **回應**：`{asOf, total, items: (StockRow & {matchedPresets[], metrics})[]}`。`metrics` 是所有篩選欄位的數值，讓畫面可以顯示「為什麼符合」。選股器只查最新一天的快照，不支援歷史日期。
 - **欄位白名單**：收盤價、漲跌幅、成交量（**張**）、成交值（**億元**）、量比、關注度、RSI14、距 MA20／MA60、本益比、殖利率、淨值比、月營收年增、突破月線、突破季線、52 週新高。成交量與成交值換成使用者直覺的單位再比較。
 - **排序**：只能用白名單內的欄位；沒有數值的股票一律排在最後。
@@ -714,18 +712,18 @@ event: done   data: {}
   - 命中同題快取時，`cached: true`，不扣次數。
 - `POST /api/ai/screener-from-text`（M7）
   - 請求：`{text}`（最多 200 字，過濾提示詞注入）；回應：`{filter, explanation, remainingToday}`。
-  - 提示詞只列出欄位白名單、運算子、單位與產業代碼，模型輸出 JSON；描述和選股無關時回 422「沒辦法把這段描述轉成篩選條件，請換個說法」。
+  - 提示詞只列出欄位白名單、運算子、單位與產業代碼，模型輸出 JSON；描述和選股無關時回 422「沒辦法把這段描述轉成篩選條件，請換個說法，例如「爆量突破季線的半導體股」」。
   - 每次轉換扣 1 次 AI 額度；上游失敗或逾時（20 秒）退回次數，模型有回應但條件不合法則照算。
   - 選股器上方提供輸入框，轉出的條件直接套用到編輯器與網址，並在結果上方顯示「AI 的理解」；使用者之後改了條件，這段說明就隱藏。
   - `filter` 必須通過 §8.2 的 schema 驗證。驗證失敗時回傳 422 和中文提示。
   - 存取控制和限流同 `/api/ai/stock`。
 
 ### 8.5 其他
-- `GET /health`：包含富果連線狀態和快照日期。
+- `GET /health`：回傳 `{status, snapshotDate, fugle}`。`fugle` 是富果連線狀態：`disabled`（沒有設定 `FUGLE_API_KEY`）、`idle`、`connecting`、`authenticated`、`reconnecting`、`error`。
 - `GET /robots.txt`、`GET /sitemap.xml`。sitemap 包含首頁、選股器、所有個股頁，以及最近 90 天的公告頁。
   - robots 排除 `/api/` 與 `/watchlist`；網域取 `PUBLIC_ORIGIN` 的第一個值。
   - sitemap 每份快照只建一次並快取在記憶體。
-- SPA fallback 最後註冊，而且不能攔截 `api/`、`ws/`、`assets/` 開頭的路徑。
+- SPA fallback 最後註冊，而且不能攔截 `api/`、`ws/`、`assets/` 開頭的路徑，也不能攔截 `health`。
 
 ---
 
