@@ -372,7 +372,7 @@ stock-market-heat/
   .github/workflows/ci.yml  # 推送到 main 的 CI（§12.2）
   docs/adr/
   infra/                 # 建立 GCP 資源的 gcloud 指令
-  Dockerfile             # 服務和兩個 Job 共用同一個 image
+  Dockerfile             # 服務和三個 Job 共用同一個 image
   .dockerignore
   cloudbuild.yaml
 ```
@@ -503,9 +503,11 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 
 ### 7.6 排程、冪等與市場狀態
 - **排程時間**：週一至週五 13:00–16:00 每小時，加上週一至週五 18:00、21:00，以及週二至週六 07:00。
-  - 實測：櫃買在當天傍晚已更新（12/07 16:02 已是 12/07）。證交所 `STOCK_DAY_ALL` 在 12/07 21:00 仍是 12/04；但 12/08 07:01 建立的 12/07 快照已確認上市、上櫃都是 12/07，所以證交所最晚在 12/08 07:00 前已更新。更早的單次觀察（隔天 12:14 才更新）與此不一致，以這些紀錄為準。
+  - 實測：櫃買在當天傍晚已更新（實測 7 個交易日，16:00 至 18:04 的檢查都已是當天；12/07 16:02 已是 12/07）。證交所 `STOCK_DAY_ALL` 在當天 21:00 的檢查仍是前一個交易日（實測 8 個交易日，12/02 至 12/11）；隔天 07:00 排程的第一個請求（約 07:00:10–07:00:20）都已經是前一個交易日的資料（實測 7 個早上：12/04、12/05、12/08 至 12/12）。所以證交所的更新時間落在當天 21:00 之後、隔天 07:00 之前，確切時間沒有量到，也不保證每天都在 07:00 前。07:00 只是第一次能看到前一交易日資料的檢查，不是證交所的更新時間；更新晚於 07:00 時，13:00 之後的排程會補上。
+  - 12/03 12:15 的非排程執行第一次看到 12/02 的資料已更新（12/02 21:00 的檢查還沒有）。這只代表更新發生在這段時間內，不是「12:14 才更新」，也不與 07:00 的紀錄衝突。
   - 產生快照要求上市、上櫃的資料日期相同，不同時回傳 `not_ready`（`daily.py`）。因此 13:00–16:00 每小時與 18:00、21:00、07:00 的排程都可能成功；已成功的快照不會被重複產生。快照已存在、市場解讀還沒成功時，會改為重新產生解讀（`ai_retried`，見 §7.1）。
-- **接受的資料日期**：今天，或今天之前最近一個交易日（中間只隔休市日也算）。後者讓隔天中午之後能補產生前一個交易日的快照；更舊的資料視為交易所尚未更新。`latest.json` 只會往後移（日期比目前的舊就不更新），補產生不會讓網站倒退。
+  - 持續量測：`stock-market-heat-probe`（見 infra/README.md）每 30 分鐘記錄一次證交所 `STOCK_DAY_ALL` 與櫃買 `tpex_mainboard_daily_close_quotes` 的資料日期與 Last-Modified（台北時間）。櫃買的 Last-Modified 在 12/12 17:48 查到是 16:00:06，18:17 查到變成 18:00:06，但資料日期都是 12/11；所以判斷更新要看資料日期何時變，不能只看 Last-Modified。
+- **接受的資料日期**：今天，或今天之前最近一個交易日（中間只隔休市日也算）。後者讓隔天早上之後能補產生前一個交易日的快照；更舊的資料視為交易所尚未更新。`latest.json` 只會往後移（日期比目前的舊就不更新），補產生不會讓網站倒退。
   - 本機開發可以加 `--allow-past`（`python -m app.market.jobs.daily --allow-past`），接受交易所目前提供的最新一天，即使不是今天。
 - **冪等**：`daily/{date}` 已經存在時，跳過正規化。快照已經存在時直接結束（`already_done`），但市場解讀還沒成功時例外，見 §7.1 步驟 2。可以用 `--force` 強制重建。
 - **休市日**：資料是前一個交易日、而且已經有快照時，直接結束並記錄 log（`休市` 或 `交易所尚未更新`），不算錯誤；但市場解讀還沒成功時例外，見 §7.1 步驟 2。
@@ -965,11 +967,11 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 ### 11.2 效能
 - 快照載入記憶體後，`/api/screener` 的 p95 小於 100ms（約 2,350 列，全部在記憶體中篩選）。
 - 首頁第一次載入只發一個主要請求（`/api/market/overview`）。Yahoo 區塊之後再非同步載入。
-- 冷啟動時（最少 0 個 instance），快照要在 3 秒內載入完成。
+- 冷啟動時（最少 0 個 instance），目標是快照在 3 秒內載入完成（目前沒有量測）。
 
 ### 11.3 可觀測性
 - 每個請求都有 `X-Request-ID`：前端有帶就沿用，沒帶就由後端產生。
-- 使用結構化 JSON log，欄位包含 stage、requestId、latency、upstream、status。
+- 規格：結構化 JSON log，欄位包含 stage、requestId、latency、upstream、status。**目前程式未實作**：沒有結構化 log；daily Job 結束時輸出 JSON 摘要（見下一條），requestId 出現在 `X-Request-ID` 標頭、錯誤回應與 AI 串流的 `meta` 事件。
 - daily Job 結束時輸出一行摘要 log，內容包含：資料日期、各來源筆數、失敗的來源、耗時。
 
 ### 11.4 安全
@@ -1007,11 +1009,11 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 | GCP 專案 | 新建，區域 `asia-east1` |
 | Artifact Registry | Docker repo `stock-market-heat` |
 | Cloud Run 服務 | `stock-market-heat`<br>最少 0、最多 1 個 instance，`--timeout=3600`，允許未驗證的請求 |
-| Cloud Run Job | `stock-market-heat-daily`、`stock-market-heat-backfill`<br>和服務使用同一個 image，以不同的 command 執行<br>記憶體：daily 1 GiB、backfill 2 GiB（預設 512 MiB 不夠，backfill 產生快照時會 OOM） |
-| Cloud Scheduler | `stock-market-heat-daily-afternoon`：週一至週五 13:00–16:00 每小時<br>`stock-market-heat-daily`：週一至週五 18:00、21:00<br>`stock-market-heat-daily-morning`：週二至週六 07:00<br>皆為 Asia/Taipei，觸發 daily Job |
+| Cloud Run Job | `stock-market-heat-daily`、`stock-market-heat-backfill`、`stock-market-heat-probe`（只記錄交易所更新時間，§7.6）<br>和服務使用同一個 image，以不同的 command 執行<br>記憶體：daily 1 GiB、backfill 2 GiB（預設 512 MiB 不夠，backfill 產生快照時會 OOM）、probe 512 MiB |
+| Cloud Scheduler | `stock-market-heat-daily-afternoon`：週一至週五 13:00–16:00 每小時<br>`stock-market-heat-daily`：週一至週五 18:00、21:00<br>`stock-market-heat-daily-morning`：週二至週六 07:00<br>`stock-market-heat-probe`：每 30 分鐘（全天）<br>皆為 Asia/Taipei；前三個觸發 daily Job，probe 觸發 probe Job |
 | GCS bucket | `$SNAPSHOT_BUCKET`，lifecycle：`raw/` 保留 180 天（不可少於 90 天：sitemap 收錄近 90 天的公告，公告內容從 `raw/` 讀出，§8.1、§8.5） |
 | Secret Manager | `FUGLE_API_KEY`、`GEMINI_API_KEY` |
-| Service account | 服務（`stock-market-heat-run`）：GCS 讀取、Secret 存取<br>Job（`stock-market-heat-job`）：GCS 讀寫、Secret 存取<br>Scheduler（`stock-market-heat-scheduler`）：觸發 daily Job<br>Cloud Build（`stock-market-heat-build`）：推 image、部署服務、更新 Job |
+| Service account | 服務（`stock-market-heat-run`）：GCS 讀取、Secret 存取<br>Job（`stock-market-heat-job`）：GCS 讀寫、Secret 存取<br>Scheduler（`stock-market-heat-scheduler`）：觸發 daily 和 probe Job<br>Cloud Build（`stock-market-heat-build`）：推 image、部署服務、更新 Job |
 | Cloud Build trigger | 連接 GitHub repo `stock-market-heat`，只在 `^main$` 分支觸發 |
 | 自訂網域 | `cara.tw`：Cloud Run 網域對應（免費、Google 代管憑證、HTTP 轉 HTTPS）；`PUBLIC_ORIGIN=https://cara.tw`。網域對應不能用時改用外部應用程式負載平衡器。見 §15.14、ADR 0015 |
 
@@ -1227,7 +1229,7 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 
 ### 15.16 個股收盤價盤後改用富果日 K（ADR 0017）
 - **決定**：個股頁的收盤與漲跌在盤後（13:30 以後的交易日）改用富果日 K 當天那一根。其他資料仍是快照，並各自標示資料日期。
-- **理由**：證交所 OpenAPI 的當天資料要到隔天約 12:14 才更新（§7.6），盤後頁首會一直是前一天的收盤；富果日 K 盤後很快就有當天資料，而且 K 線本來就用富果，不需要新的資料來源。
+- **理由**：證交所 OpenAPI 在當天 21:00 還沒有當天資料，隔天 07:00 的檢查已經有（實測，§7.6），盤後頁首會一直是前一天的收盤；富果日 K 盤後很快就有當天資料，而且 K 線本來就用富果，不需要新的資料來源。
 - **其他方案**：
   - *證交所與櫃買的官網（www）當天資料*：一次取得全市場，不佔配額，也能更新列表；但不是官方 OpenAPI，格式沒有保證，還沒在 Cloud Run 上實測。
   - *整份快照改成當天建立*：要依賴同樣的官網來源，估值還是前一天，影響範圍太大。
@@ -1236,10 +1238,10 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 
 ### 15.17 日 K 快取：區間包含今天時只快取 60 秒（ADR 0018）
 - **決定**：日、週、月 K 的區間包含今天時快取 60 秒；區間全在過去時快取到快照更新，上限 24 小時。分 K 不變。
-- **理由**：快取 key 含結束日，原本固定快取 24 小時，收盤後富果併入當天的日 K，同一天再查仍會拿到沒有當天那一根的舊結果。SPEC 原文「快取到下一次快照更新」也會讓盤後的日 K 要等隔天中午的快照。
+- **理由**：快取 key 含結束日，原本固定快取 24 小時，收盤後富果併入當天的日 K，同一天再查仍會拿到沒有當天那一根的舊結果。SPEC 原文「快取到下一次快照更新」也會讓盤後的日 K 要等隔天的快照。
 - **其他方案**：
   - *依收盤時間切換 TTL*：要判斷收盤時點，而且富果併入有延遲，時間點不好抓。
-  - *日 K 跟快照走（SPEC 原文）*：收盤後要等隔天中午的快照才有當天那一根。
+  - *日 K 跟快照走（SPEC 原文）*：收盤後要等隔天的快照才有當天那一根。
 - **後果**：區間包含今天的日 K 查詢，同一檔同一區間快取過期後才會再查富果，受共用 token bucket 控管（§11.1）。AI 解讀的日 K 以快照日為結束日，不受影響；盤後報價（§15.16）的快取也不受影響。
 
 ### 15.18 K 線端點：區間上限與每 IP 配額（ADR 0019）

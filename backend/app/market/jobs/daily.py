@@ -2,7 +2,7 @@
 
     python -m app.market.jobs.daily [--force] [--allow-past]
 
-- 接受今天，或今天之前最近一個交易日的資料（證交所通常隔天中午才更新，排程在 13–16 點每小時跑一次來接住）。
+- 接受今天，或今天之前最近一個交易日的資料（證交所當天 21:00 還沒有當天資料，隔天 07:00 的檢查已經有，確切時間沒有量到；排程在 13–16 點每小時、18 點、21 點與隔天 07 點都會跑，見 SPEC §7.6）。
   更舊的資料、或前一個交易日已經有快照：直接結束（不算錯誤）。
 - 已經處理過：直接結束；`--force` 強制重建。例外：快照已經存在、但市場解讀不是 ready（失敗或還沒產生），這次只重新產生解讀（`result` 為 `ai_retried`），不重建快照（§7.1）。
 - 只有日成交失敗才算整個 Job 失敗；其他來源失敗時沿用前一期，並標記 stale_sources。
@@ -133,7 +133,7 @@ def run_daily(
     today = now.date()
     holiday_set = set(holidays)
     d = day.isoformat()
-    # 證交所通常隔天中午才更新，所以也接受「今天之前最近一個交易日」的資料，讓隔天中午之後的排程補上（§7.6）
+    # 證交所當天 21:00 還沒有當天資料（實測隔天 07:00 已有），所以也接受「今天之前最近一個交易日」的資料；更新較晚時由之後的排程補上（§7.6）
     if day != today and not allow_past:
         if not _is_latest_before(day, today, holiday_set):
             return {**summary, "result": "skipped", "reason": "交易所尚未更新"}

@@ -238,7 +238,7 @@ gcloud run jobs add-iam-policy-binding stock-market-heat-daily --region=$REGION 
   --member=serviceAccount:$SCHEDULER_SA --role=roles/run.invoker
 ```
 
-排程：週一至週五 13:00–16:00 每小時、18:00 和 21:00，加上週二至週六 07:00（Asia/Taipei）觸發 daily（SPEC §7.6）。上市、上櫃的資料日期要相同才會產生快照。依實測，櫃買當天傍晚就更新，證交所要隔天中午才更新，所以只有隔天約 12:14 到 17:36 這段時間能產生快照，主要靠 13–16 點那幾次；18:00、21:00、07:00 在實測時間下通常會回傳 `not_ready`；但如果最新的快照已經存在、而它的市場解讀還沒成功，這幾次會改為只重新產生解讀（`ai_retried`，見 SPEC §7.1）。
+排程：週一至週五 13:00–16:00 每小時、18:00 和 21:00，加上週二至週六 07:00（Asia/Taipei）觸發 daily（SPEC §7.6）。上市、上櫃的資料日期要相同才會產生快照。依 SPEC §7.6 的實測，櫃買當天傍晚就更新；證交所當天 21:00 還沒有當天資料，隔天 07:00 的檢查已經有，確切的更新時間沒有量到。因此 13:00–16:00 每小時、18:00、21:00 與隔天 07:00 都可能成功產生快照，已成功的不會重做。如果快照已經存在、而它的市場解讀還沒成功，這幾次會改為只重新產生解讀（`ai_retried`，見 SPEC §7.1）。
 
 ```bash
 gcloud scheduler jobs create http stock-market-heat-daily \
@@ -277,6 +277,37 @@ gcloud run jobs execute stock-market-heat-daily --region=$REGION --wait
 
 ```bash
 cd backend && .venv/bin/python -m app.market.jobs.daily --allow-past
+```
+
+### 探測 Job：記錄證交所與櫃買的更新時間
+
+`stock-market-heat-probe` 每 30 分鐘（全天）跑一次 `app.market.jobs.exchange_probe`，讀證交所與櫃買的日資料，印出一行 JSON（資料日期與 Last-Modified，台北時間）。它不呼叫富果或 Gemini、不寫 GCS、不讀 Secret，只用來量更新時間（SPEC §7.6）。Image 用上面的 `$IMAGE`，要已經部署過含 `exchange_probe` 模組的版本；之後 `cloudbuild.yaml` 的 `update-jobs` 會在每次部署時更新它。
+
+```bash
+gcloud run jobs create stock-market-heat-probe \
+  --image=$IMAGE --region=$REGION --service-account=$JOB_SA \
+  --command=python --args=-m,app.market.jobs.exchange_probe \
+  --task-timeout=5m --max-retries=0 --memory=512Mi
+```
+
+Scheduler 要能觸發這個 Job，要先給 Scheduler 的服務帳號 `run.invoker`（只給這個 Job，和 daily 一樣）；沒有的話觸發會回 `PERMISSION_DENIED`（code 7）：
+
+```bash
+gcloud run jobs add-iam-policy-binding stock-market-heat-probe --region=$REGION \
+  --member=serviceAccount:$SCHEDULER_SA --role=roles/run.invoker
+```
+
+```bash
+gcloud scheduler jobs create http stock-market-heat-probe \
+  --location=$REGION --schedule="*/30 * * * *" --time-zone="Asia/Taipei" \
+  --uri="https://run.googleapis.com/v2/projects/$PROJECT_ID/locations/$REGION/jobs/stock-market-heat-probe:run" \
+  --http-method=POST --oauth-service-account-email=$SCHEDULER_SA
+```
+
+看結果（Cloud Logging，每次執行一行 JSON）：
+
+```bash
+gcloud logging read 'resource.type="cloud_run_job" AND resource.labels.job_name="stock-market-heat-probe" AND logName:"stdout"' --project=$PROJECT_ID --limit=20 --format="table(timestamp,jsonPayload.checkedAt,jsonPayload.sources)"
 ```
 
 ## 自訂網域：`cara.tw`
