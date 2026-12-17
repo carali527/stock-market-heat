@@ -14,7 +14,7 @@ from collections import defaultdict, deque
 from collections.abc import Callable
 from datetime import datetime, timedelta
 
-from fastapi import Request
+from fastapi import Request, WebSocket
 
 from app.core.errors import ApiError
 from app.core.timeutil import TAIPEI
@@ -24,7 +24,7 @@ from app.core.timeutil import TAIPEI
 TRUSTED_PROXY_HOPS = 1
 
 
-def client_ip(request: Request) -> str:
+def client_ip(request: Request | WebSocket) -> str:
     """限流用的 IP（§15.7）。
 
     X-Forwarded-For 左邊的位址是客戶端自己帶的，可以任意偽造，所以只取信任的代理附加的最後一個位址。
@@ -62,6 +62,7 @@ class AiGuard:
         self._daily: dict[str, int] = defaultdict(int)
         self._global = 0
         self._minute: dict[str, deque[float]] = defaultdict(deque)
+        self._last_sweep = float("-inf")
         self._cache: dict[tuple, str] = {}
 
     # ---------- 日期切換 ----------
@@ -89,7 +90,7 @@ class AiGuard:
         with self._lock:
             self._roll()
             return {
-                "remainingToday": max(0, self.daily_ip_limit - self._daily[ip]),
+                "remainingToday": max(0, self.daily_ip_limit - self._daily.get(ip, 0)),  # .get：查詢不建立 key
                 "dailyLimit": self.daily_ip_limit,
                 "globalRemaining": max(0, self.global_daily_limit - self._global),
                 "resetAt": self._reset_at().isoformat(timespec="seconds"),
@@ -110,8 +111,9 @@ class AiGuard:
                     "今日 AI 使用次數已達上限，請明天再試",
                     {"Retry-After": str(self._seconds_to_reset())},
                 )
-            window = self._minute[ip]
             now = self._clock()
+            self._sweep_minute(now)
+            window = self._minute[ip]
             while window and now - window[0] >= 60:
                 window.popleft()
             if len(window) >= self.per_minute_limit:
@@ -122,10 +124,22 @@ class AiGuard:
             self._global += 1
             return self.daily_ip_limit - self._daily[ip]
 
+    def _sweep_minute(self, now: float) -> None:
+        """每分鐘清一次：刪掉最近一分鐘內沒有請求的 IP，避免 IP 數量只增不減。"""
+        if now - self._last_sweep < 60:
+            return
+        self._last_sweep = now
+        for ip in list(self._minute):
+            window = self._minute[ip]
+            while window and now - window[0] >= 60:
+                window.popleft()
+            if not window:
+                del self._minute[ip]
+
     def refund(self, ip: str) -> None:
         """上游失敗、還沒產生任何內容時退回次數。"""
         with self._lock:
-            if self._daily[ip] > 0:
+            if self._daily.get(ip, 0) > 0:
                 self._daily[ip] -= 1
             if self._global > 0:
                 self._global -= 1

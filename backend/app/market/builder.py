@@ -81,14 +81,15 @@ def _industries(
         if row.get("industry"):
             groups[row["industry"]].append(row)
 
-    past_values: dict[str, list[float]] = defaultdict(list)
-    for rows in history[-6:-1]:
+    past_days = history[-6:-1]
+    past_sum: dict[str, float] = defaultdict(float)
+    for rows in past_days:
         per_day: dict[str, float] = defaultdict(float)
         for r in rows:
             if not r.get("is_etf") and r.get("industry") and r.get("value"):
                 per_day[r["industry"]] += r["value"]
         for code, value in per_day.items():
-            past_values[code].append(value)
+            past_sum[code] += value
 
     out = []
     for code, rows in groups.items():
@@ -96,7 +97,7 @@ def _industries(
         pcts = [r["change_pct"] for r in rows if r.get("change_pct") is not None]
         weighted = [(r["change_pct"], r.get("value") or 0) for r in rows if r.get("change_pct") is not None]
         weight_sum = sum(w for _, w in weighted)
-        prev = past_values.get(code, [])
+        avg_past = past_sum.get(code, 0.0) / len(past_days) if past_days else 0.0  # 沒有出現的日子算 0
         top = sorted((r for r in rows if r.get("change_pct") is not None), key=lambda r: -r["change_pct"])
         out.append(
             {
@@ -107,7 +108,7 @@ def _industries(
                 "changePctValueWeighted": _r(sum(p * w for p, w in weighted) / weight_sum) if weight_sum else None,
                 "value": value,
                 "valueShare": _r(value / total_value * 100) if total_value else None,
-                "valueVs5d": _r(value / fmean(prev)) if prev and fmean(prev) else None,
+                "valueVs5d": _r(value / avg_past) if avg_past else None,
                 "upRatio": _r(sum(1 for p in pcts if p > 0) / len(pcts), 4) if pcts else None,
                 "topSymbols": [r["symbol"] for r in top[:TOP_STOCKS_PER_INDUSTRY]],
             }

@@ -5,6 +5,8 @@
 """
 
 import re
+import math
+import time
 from collections import OrderedDict
 from datetime import date, timedelta
 from typing import Any
@@ -17,8 +19,10 @@ _ID = re.compile(r"^(?P<symbol>[0-9A-Z]{4,6})-(?P<date>\d{8})-(?P<time>\d{6})$")
 SEARCH_DAYS = 10
 SOURCES = {"twse_ann": nz.parse_twse_announcements, "tpex_ann": nz.parse_tpex_announcements}
 
-_cache: OrderedDict[tuple[int, str], dict[str, Any] | None] = OrderedDict()
+_cache: OrderedDict[tuple[int, str], tuple[float, dict[str, Any] | None]] = OrderedDict()
 CACHE_SIZE = 200
+MISS_TTL_SECONDS = 60  # 查無的結果只留 60 秒，之後 raw 檔寫入就能找到
+_clock = time.monotonic
 
 
 def find_announcement(store: Store, symbol: str, ann_id: str) -> dict[str, Any] | None:
@@ -26,9 +30,11 @@ def find_announcement(store: Store, symbol: str, ann_id: str) -> dict[str, Any] 
     if not m or m["symbol"] != symbol:
         return None
     key = (id(store), ann_id)
-    if key in _cache:
+    now = _clock()
+    hit = _cache.get(key)
+    if hit is not None and now < hit[0]:
         _cache.move_to_end(key)
-        return _cache[key]
+        return hit[1]
 
     found = None
     start = date(int(m["date"][:4]), int(m["date"][4:6]), int(m["date"][6:]))
@@ -44,7 +50,8 @@ def find_announcement(store: Store, symbol: str, ann_id: str) -> dict[str, Any] 
         if found:
             break
 
-    _cache[key] = found
+    _cache[key] = (now + (math.inf if found else MISS_TTL_SECONDS), found)
+    _cache.move_to_end(key)
     while len(_cache) > CACHE_SIZE:
         _cache.popitem(last=False)
     return found

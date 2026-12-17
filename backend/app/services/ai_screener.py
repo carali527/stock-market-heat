@@ -14,7 +14,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.market.ai_daily import FORBIDDEN_TERMS
+from app.market.ai_daily import has_forbidden_wording
 from app.services import screener
 from app.services.ai_stock import INJECTION_PATTERN
 
@@ -96,7 +96,7 @@ def parse_output(raw: str) -> dict[str, Any]:
         raise ApiError(422, "VALIDATION_ERROR", f"AI 產生的條件不合法：{exc.message}。請換個說法") from exc
     if not flt["conditions"] and not flt["industry"]:
         raise ApiError(422, "VALIDATION_ERROR", UNPARSEABLE)
-    if any(term in explanation for term in FORBIDDEN_TERMS):
+    if has_forbidden_wording(explanation):
         explanation = ""
     return {"filter": flt, "explanation": explanation or "已依描述轉成篩選條件。"}
 

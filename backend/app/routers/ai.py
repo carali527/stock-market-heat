@@ -1,5 +1,6 @@
 """AI API（SPEC §8.4）。"""
 
+import asyncio
 from typing import Any
 
 from fastapi import APIRouter, Request
@@ -53,7 +54,7 @@ async def stock(request: Request, snapshots: Snapshots) -> StreamingResponse:
         raise ApiError(422, "VALIDATION_ERROR", "請求格式不正確") from exc
     req = ai_stock.validate(body)
 
-    snap = snapshots.latest()
+    snap = await asyncio.to_thread(snapshots.latest)  # 可能讀檔，放到執行緒做，不卡住 event loop
     row = snap.rows.get(req["symbol"])
     if row is None:
         raise ApiError(404, "NOT_FOUND", "查無此股票")
@@ -80,7 +81,8 @@ async def stock(request: Request, snapshots: Snapshots) -> StreamingResponse:
     # 先扣次數：超過限流在開始串流之前就回 429，也不會為被擋下的請求花富果配額抓 K 線
     remaining = guard.consume(ip)
     try:
-        status = market_status(now_taipei(), snapshots.holidays)
+        holidays = await asyncio.to_thread(lambda: snapshots.holidays)  # 可能讀檔，不卡住 event loop
+        status = market_status(now_taipei(), holidays)
         prompt = await ai_stock.build_prompt(req, snap, row, request.app.state.candles, status == "open")
     except Exception:
         guard.refund(ip)
@@ -114,7 +116,7 @@ async def screener_from_text(request: Request, snapshots: Snapshots) -> dict[str
         raise ApiError(422, "VALIDATION_ERROR", "請求格式不正確") from exc
     text = ai_screener.validate_text(body)
 
-    snap = snapshots.latest()
+    snap = await asyncio.to_thread(snapshots.latest)  # 可能讀檔，放到執行緒做，不卡住 event loop
     industries = {
         r["industry"]: r["industry_name"]
         for r in snap.rows.values()

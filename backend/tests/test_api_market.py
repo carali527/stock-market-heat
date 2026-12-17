@@ -2,9 +2,10 @@
 
 import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 from app.main import create_app
-from app.market.snapshots import INDEX, publish_snapshot, snapshot_path
+from app.market.snapshots import INDEX, ai_daily_path, publish_snapshot, snapshot_path
 from app.market.store import read_json, write_json
 from app.services import snapshots as svc
 
@@ -85,8 +86,8 @@ def test_overview_history_date_and_lru(built, api, monkeypatch):
 
     for day in ("2026-11-20", "2026-11-23", "2026-11-24", "2026-11-25", "2026-11-26"):
         assert api.get(f"/api/market/overview?date={day}").status_code == 200
-    assert len(service.cached_history_dates()) == svc.HISTORY_CACHE_SIZE
-    assert "2026-11-27" not in service.cached_history_dates()
+    assert len(service._history) == svc.HISTORY_CACHE_SIZE
+    assert "2026-11-27" not in service._history
 
 
 def test_lazy_refresh_only_after_interval(built, settings):
@@ -102,6 +103,16 @@ def test_lazy_refresh_only_after_interval(built, settings):
     now[0] += 1
     assert service.latest().date == "2026-12-01"
     assert service.dates()[:2] == ["2026-12-01", "2026-11-30"]
+
+
+def test_ai_summary_written_after_snapshot_is_picked_up(built):
+    now = [0.0]
+    service = svc.SnapshotService(built, clock=lambda: now[0])
+    assert service.latest().ai is None or service.latest().ai.get("status") != "ready"
+
+    write_json(built, ai_daily_path("2026-11-30"), {"status": "ready", "sections": [{"title": "整體", "text": "x"}]})
+    now[0] += svc.CHECK_INTERVAL_SECONDS  # 同一份快照，只有 AI 解讀後來才寫入
+    assert service.latest().ai["status"] == "ready"
 
 
 def test_no_snapshot_returns_503(tmp_path, monkeypatch):
@@ -221,6 +232,9 @@ class FakeCandles:
     def __init__(self):
         self.calls = []
 
+    async def daily_quote(self, *_args, **_kwargs):
+        return None
+
     async def candles(self, symbol, tf, start, end, *, snapshot_date, market_open, today=None, ip=None):
         self.calls.append((symbol, tf, start.isoformat(), end.isoformat(), snapshot_date, today))
         self.ips = [*getattr(self, "ips", []), ip]
@@ -243,14 +257,23 @@ def test_candles_endpoint_defaults_and_validation(api):
     assert api.get("/api/stocks/9999/candles").status_code == 404
 
 
-def test_realtime_websocket_flow(api):
+WS_ORIGIN = {"Origin": "http://localhost:5173"}
+
+
+def _realtime_hub(api, **kwargs):
     from app.services.realtime import RealtimeHub
 
-    hub = RealtimeHub("key", max_subscriptions=1, is_valid_symbol=lambda s: s in {"2330", "2317"})
+    options = {"max_subscriptions": 5, "is_valid_symbol": lambda s: s in {"2330", "2317", "2454"}, **kwargs}
+    hub = RealtimeHub("key", **options)
     hub._ensure_running = lambda: None
     hub.state = "authenticated"
     api.app.state.realtime = hub
-    with api.websocket_connect("/ws/realtime") as ws:
+    return hub
+
+
+def test_realtime_websocket_flow(api):
+    hub = _realtime_hub(api, max_subscriptions=1, is_valid_symbol=lambda s: s in {"2330", "2317"})
+    with api.websocket_connect("/ws/realtime", headers=WS_ORIGIN) as ws:
         assert ws.receive_json() == {"type": "status", "state": "authenticated"}
         ws.send_json({"action": "subscribe", "symbol": "9999"})
         assert ws.receive_json()["message"] == "查無此股票"
@@ -264,6 +287,65 @@ def test_realtime_websocket_flow(api):
             "message": "即時訂閱已滿，已改用非即時資料",
         }
     assert hub.refs == {}  # 斷線後釋放
+
+
+def test_realtime_rejects_missing_or_foreign_origin(api):
+    hub = _realtime_hub(api)
+    for headers in ({}, {"Origin": "https://evil.example"}):
+        with api.websocket_connect("/ws/realtime", headers=headers) as ws:
+            err = ws.receive_json()["error"]
+            assert err["code"] == "FORBIDDEN_ORIGIN" and err["requestId"]
+            with pytest.raises(WebSocketDisconnect) as closed:
+                ws.receive_json()
+            assert closed.value.code == 1008
+    assert hub.clients == {}  # 被拒絕的連線不會註冊，也不會佔用任何名額
+
+
+def test_realtime_connection_cap_per_ip(api, monkeypatch):
+    from app.services import realtime as rt
+
+    monkeypatch.setattr(rt, "MAX_CONNECTIONS_PER_IP", 1)
+    hub = _realtime_hub(api)
+    headers = {**WS_ORIGIN, "X-Forwarded-For": "1.1.1.1, 203.0.113.7"}  # 取最右邊一層代理附加的 IP
+    with api.websocket_connect("/ws/realtime", headers=headers) as ws:
+        assert ws.receive_json() == {"type": "status", "state": "authenticated"}
+        assert hub.connections_from("203.0.113.7") == 1
+        with api.websocket_connect("/ws/realtime", headers=headers) as second:
+            assert second.receive_json()["error"]["code"] == "RATE_LIMITED"
+            with pytest.raises(WebSocketDisconnect) as closed:
+                second.receive_json()
+            assert closed.value.code == 1013
+        other = {**WS_ORIGIN, "X-Forwarded-For": "198.51.100.9"}
+        with api.websocket_connect("/ws/realtime", headers=other) as third:  # 另一個 IP 不受影響
+            assert third.receive_json() == {"type": "status", "state": "authenticated"}
+    assert hub.connections_from("203.0.113.7") == 0
+
+
+def test_realtime_symbol_caps_over_websocket(api):
+    from app.services import realtime as rt
+
+    hub = _realtime_hub(api)
+    headers = {**WS_ORIGIN, "X-Forwarded-For": "203.0.113.7"}
+    with api.websocket_connect("/ws/realtime", headers=headers) as ws:
+        assert ws.receive_json() == {"type": "status", "state": "authenticated"}
+        for symbol in ("2330", "2317"):
+            ws.send_json({"action": "subscribe", "symbol": symbol})
+        ws.send_json({"action": "subscribe", "symbol": "2454"})  # 同一條連線最多 2 檔
+        assert ws.receive_json() == {
+            "type": "subscription_full",
+            "symbol": "2454",
+            "message": rt.CONNECTION_FULL_MESSAGE,
+        }
+        with api.websocket_connect("/ws/realtime", headers=headers) as other:  # 同一個 IP 的另一條連線
+            assert other.receive_json()["type"] == "status"
+            other.send_json({"action": "subscribe", "symbol": "2330"})  # 已經被這個 IP 看著，不佔額外名額
+            other.send_json({"action": "subscribe", "symbol": "2454"})
+            assert other.receive_json() == {
+                "type": "subscription_full",
+                "symbol": "2454",
+                "message": rt.IP_FULL_MESSAGE,
+            }
+    assert hub.refs == {}
 
 
 # ---------- M5：選股器 ----------
@@ -395,3 +477,68 @@ def test_historical_snapshot_with_legacy_news_does_not_500(built, api):
     res = api.get("/api/market/overview?date=2026-11-30")
     assert res.status_code == 200
     assert all("url" in n for n in res.json()["news"])
+
+
+def test_peek_latest_never_reads_the_store(built):
+    service = svc.SnapshotService(built, clock=lambda: 0.0)
+    assert service.latest().date == "2026-11-30"
+    reads = []
+    original = built.read_bytes
+    built.read_bytes = lambda path: (reads.append(path), original(path))[1]
+    assert service.peek_latest().date == "2026-11-30"  # 給 event loop 用：不讀檔
+    assert reads == []
+
+
+def test_realtime_flood_disconnects_with_error(api):
+    from app.routers.realtime import MAX_MESSAGES_PER_SECOND
+
+    _realtime_hub(api)
+    headers = {**WS_ORIGIN, "X-Forwarded-For": "203.0.113.50"}
+    with api.websocket_connect("/ws/realtime", headers=headers) as ws:
+        assert ws.receive_json() == {"type": "status", "state": "authenticated"}
+        for _ in range(MAX_MESSAGES_PER_SECOND + 1):  # 一秒內超過上限，不回應的訊息
+            ws.send_json({"action": "noop", "symbol": "2330"})
+        err = ws.receive_json()["error"]
+        assert err["code"] == "RATE_LIMITED"
+        with pytest.raises(WebSocketDisconnect) as closed:
+            ws.receive_json()
+        assert closed.value.code == 1008
+
+
+def test_holidays_read_for_async_routes_runs_off_the_event_loop(api, monkeypatch):
+    """async 路由取得假日時可能讀檔（每 10 分鐘），必須在執行緒做，不能卡住 event loop（修正前：在 loop 上讀）。"""
+    import asyncio
+
+    from app.services import snapshots as svc_mod
+
+    on_loop = []
+    original = svc_mod.SnapshotService.holidays.fget
+
+    def spy(self):
+        try:
+            asyncio.get_running_loop()
+            on_loop.append(True)  # 在 event loop 的執行緒上
+        except RuntimeError:
+            on_loop.append(False)  # 在工作執行緒上
+        return original(self)
+
+    monkeypatch.setattr(svc_mod.SnapshotService, "holidays", property(spy))
+    api.app.state.candles = FakeCandles()
+    assert api.get("/api/stocks/2330").status_code == 200
+    assert api.get("/api/stocks/2330/candles?tf=D").status_code == 200
+    assert on_loop == [False, False]
+
+
+def test_announcement_lookup_is_rate_limited_per_ip(api, monkeypatch):
+    """公告查無也會讀 GCS，所以每個 IP 有次數上限，超過回 429（統一錯誤格式）。"""
+    from app.routers import stocks as stock_router
+    from app.services.fugle_rest import IpBudget
+
+    monkeypatch.setattr(stock_router, "_announcement_budget", IpBudget(2))
+    path = "/api/stocks/2330/announcements/2330-20261216-090000"
+    assert api.get(path).status_code == 404
+    assert api.get(path).status_code == 404
+    limited = api.get(path)
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "RATE_LIMITED"
+    assert "Retry-After" in limited.headers

@@ -37,3 +37,8 @@ def test_not_found_uses_unified_error_format(client):
     res = client.get("/api/does-not-exist", headers={"X-Request-ID": "req-1"})
     assert res.status_code == 404
     assert res.json() == {"error": {"code": "NOT_FOUND", "message": "找不到資源", "requestId": "req-1"}}
+
+
+@pytest.mark.parametrize("path", ["/api/docs", "/api/openapi.json"])
+def test_api_docs_are_not_public(client, path):
+    assert client.get(path).status_code == 404  # SPEC §11.4：不公開 API 清單

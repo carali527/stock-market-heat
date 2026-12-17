@@ -16,7 +16,7 @@ from typing import Any
 
 from app.core.config import Settings
 from app.core.errors import ApiError
-from app.market.ai_daily import FORBIDDEN_TERMS
+from app.market.ai_daily import has_forbidden_wording
 from app.services import screener
 from app.services.fugle_rest import CandleService
 from app.services.snapshots import Snapshot
@@ -77,7 +77,7 @@ def validate(body: Any) -> dict[str, Any]:
             raise ApiError(422, "VALIDATION_ERROR", "請輸入追問內容")
         if len(question) > MAX_QUESTION:
             raise ApiError(422, "VALIDATION_ERROR", f"追問最多 {MAX_QUESTION} 字")
-        if INJECTION_PATTERN.search(question):
+        if INJECTION_PATTERN.search(question) or INJECTION_PATTERN.search(previous):  # 前一次的回答也是使用者送來的，同樣檢查
             raise ApiError(422, "VALIDATION_ERROR", "追問內容不符合規定，請換個問法")
         if not previous:
             raise ApiError(422, "VALIDATION_ERROR", "追問需要附上前一次的回答")
@@ -262,10 +262,6 @@ def sse(event: str, data: dict[str, Any]) -> str:
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def has_forbidden(text: str) -> bool:
-    return any(term in text for term in FORBIDDEN_TERMS)
-
-
 async def answer_events(
     stream: Stream,
     user_prompt: str,
@@ -300,7 +296,7 @@ async def answer_events(
                 on_failure(text)
                 yield error_event("UPSTREAM_ERROR", "AI 暫時無法回應，請稍後再試")
                 return
-            if has_forbidden(text + chunk):
+            if has_forbidden_wording(text + chunk):  # 每次都檢查整段，買賣動詞和建議語氣可以落在不同的 chunk
                 on_failure(text)
                 yield error_event("UNSAFE_OUTPUT", "回答出現不適當的內容，已停止")
                 return

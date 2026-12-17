@@ -1,5 +1,7 @@
 """統一錯誤格式（SPEC §8）：{"error": {"code", "message", "requestId"}}，訊息用中文。"""
 
+from typing import Any
+
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -38,12 +40,13 @@ class ApiError(Exception):
         self.headers = headers
 
 
+def error_payload(code: str, message: str) -> dict[str, Any]:
+    """統一錯誤格式的內容。WebSocket 被拒絕時也用它（先接受握手，再送出這個 JSON）。"""
+    return {"error": {"code": code, "message": message, "requestId": get_request_id()}}
+
+
 def error_response(status_code: int, code: str, message: str, headers: dict[str, str] | None = None) -> JSONResponse:
-    return JSONResponse(
-        status_code=status_code,
-        content={"error": {"code": code, "message": message, "requestId": get_request_id()}},
-        headers=headers,
-    )
+    return JSONResponse(status_code=status_code, content=error_payload(code, message), headers=headers)
 
 
 def install_error_handlers(app: FastAPI) -> None:

@@ -141,17 +141,18 @@ def test_build_daily_rows_carries_previous_when_source_failed():
 
 def test_build_daily_rows_uses_fresh_values_and_etf_industry():
     rows = nz.build_daily_rows(
-        {"2330": _day_row(), "0050": _day_row("0050", is_etf=True)},
+        {"2330": _day_row(), "2317": _day_row("2317"), "0050": _day_row("0050", is_etf=True)},
         valuation={"2330": {"pe": 25.0, "dividend_yield": 1.0, "pb": 7.0}},
         industries={"2330": "24"},
         revenue={},
         announcement_counts={},
-        previous={"2330": {"revenue_yoy_pct": 10.0}},
+        previous={"2330": {"revenue_yoy_pct": 10.0}, "2317": {"industry": "99"}},
     )
     by = {r["symbol"]: r for r in rows}
     assert by["0050"]["industry"] == "00" and by["0050"]["pe"] is None
     assert by["2330"]["pe"] == 25.0
     assert by["2330"]["revenue_yoy_pct"] is None  # 來源成功但沒有這檔：不沿用
+    assert by["2317"]["industry"] is None  # 公司清單成功但沒有這檔：不沿用前一日的產業
 
 
 @pytest.mark.parametrize(

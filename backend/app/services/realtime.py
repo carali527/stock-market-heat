@@ -7,6 +7,7 @@
 - 額滿通知：所有訂閱都有人在看時，回傳 subscription_full。
 - 預先訂閱的代碼（FUGLE_STREAM_SYMBOLS）計入上限，不會被淘汰。
 - 不存在的代碼直接擋掉：富果會接受任何字串並佔用名額（實測）。
+- 伺服器端的連線上限（ADR 0020）：前端的「每個瀏覽器最多 2 檔」只是約定，伺服器也檢查每條連線、每個 IP 的檔數與連線數。
 
 連線失敗時指數退避重連（2–60 秒，加最多 1 秒隨機），連線維持超過 120 秒後重設；
 認證或方案錯誤則停止重試，狀態顯示在 /health。
@@ -32,6 +33,12 @@ UPSTREAM_IDLE_TIMEOUT_SECONDS = 75  # 富果每 30 秒送一次心跳
 STABLE_CONNECTION_SECONDS = 120
 CLIENT_QUEUE_SIZE = 512
 FULL_MESSAGE = "即時訂閱已滿，已改用非即時資料"
+# 連線上限（ADR 0020）。正常的前端不會超過：leader 只有一條連線、最多訂閱 2 檔（ADR 0003）。
+MAX_SYMBOLS_PER_CONNECTION = 2
+MAX_SYMBOLS_PER_IP = 2  # 同一個 IP 的所有連線合計；同一檔只算一次
+MAX_CONNECTIONS_PER_IP = 20  # 同一個 IP 同時開著的連線數，防止大量閒置連線
+CONNECTION_FULL_MESSAGE = "同一條連線的即時訂閱已滿，已改用非即時資料"
+IP_FULL_MESSAGE = "同一個網路的即時訂閱已滿，已改用非即時資料"
 PERMANENT_ERRORS = (
     "Invalid authentication credentials",
     "Cannot switch user on an authenticated connection",
@@ -67,6 +74,7 @@ class Subscription:
 class Client:
     queue: asyncio.Queue
     symbols: set[str] = field(default_factory=set)
+    ip: str | None = None  # None：沒有 IP 的連線（測試用），不套用每 IP 的上限
 
 
 class RealtimeHub:
@@ -89,6 +97,7 @@ class RealtimeHub:
         self.state = "disabled" if not api_key else "idle"
         self.error: str | None = None
         self.clients: dict[int, Client] = {}
+        self.ip_clients: dict[str, set[int]] = {}  # IP → 這個 IP 的連線 cid
         self.refs: dict[str, set[int]] = {}
         self.subs: dict[str, Subscription] = {}
         self.candles: dict[str, dict[str, dict[str, Any]]] = {}
@@ -100,16 +109,39 @@ class RealtimeHub:
 
     # ---------- client ----------
 
-    def register(self) -> tuple[int, asyncio.Queue]:
+    def register(self, ip: str | None = None) -> tuple[int, asyncio.Queue]:
         self._next_client += 1
         queue: asyncio.Queue = asyncio.Queue(maxsize=CLIENT_QUEUE_SIZE)
-        self.clients[self._next_client] = Client(queue)
+        self.clients[self._next_client] = Client(queue, ip=ip)
+        if ip is not None:
+            self.ip_clients.setdefault(ip, set()).add(self._next_client)
         return self._next_client, queue
 
     async def unregister(self, cid: int) -> None:
+        self._detach(cid)
+
+    def connections_from(self, ip: str) -> int:
+        return len(self.ip_clients.get(ip, ()))
+
+    def _symbols_from_ip(self, ip: str) -> set[str]:
+        """同一個 IP 的所有連線，目前合計訂閱的代碼。"""
+        held: set[str] = set()
+        for cid in self.ip_clients.get(ip, ()):
+            client = self.clients.get(cid)
+            if client is not None:
+                held |= client.symbols
+        return held
+
+    def _detach(self, cid: int) -> None:
+        """移除一條連線：釋放它的參考計數，並更新同一 IP 的連線索引。"""
         client = self.clients.pop(cid, None)
         if client is None:
             return
+        if client.ip is not None:
+            cids = self.ip_clients.get(client.ip, set())
+            cids.discard(cid)
+            if not cids:
+                self.ip_clients.pop(client.ip, None)
         for symbol in list(client.symbols):
             self._drop_ref(cid, symbol)
 
@@ -128,9 +160,7 @@ class RealtimeHub:
             client.queue.put_nowait(message)
         except asyncio.QueueFull:
             # 太慢的 client 直接斷開，不能拖住上游
-            self.clients.pop(cid, None)
-            for symbol in list(client.symbols):
-                self._drop_ref(cid, symbol)
+            self._detach(cid)
             with contextlib.suppress(asyncio.QueueFull):
                 client.queue.get_nowait()
                 client.queue.put_nowait(None)
@@ -157,6 +187,16 @@ class RealtimeHub:
             self._send(cid, self.status_message())
             return
 
+        if symbol not in client.symbols:  # 已經在這條連線上的代碼，不佔額外名額
+            if len(client.symbols) >= MAX_SYMBOLS_PER_CONNECTION:
+                self._send(cid, {"type": "subscription_full", "symbol": symbol, "message": CONNECTION_FULL_MESSAGE})
+                return
+            if client.ip is not None:
+                held = self._symbols_from_ip(client.ip)
+                if symbol not in held and len(held) >= MAX_SYMBOLS_PER_IP:
+                    self._send(cid, {"type": "subscription_full", "symbol": symbol, "message": IP_FULL_MESSAGE})
+                    return
+
         now = self._clock()
         if symbol in self.subs:
             sub = self.subs[symbol]
@@ -164,7 +204,8 @@ class RealtimeHub:
             if len(self.subs) >= self.max_subscriptions and not await self._evict_one():
                 self._send(cid, {"type": "subscription_full", "symbol": symbol, "message": FULL_MESSAGE})
                 return
-            sub = self.subs[symbol] = Subscription()
+            # idle_since 先設好：如果下面的 await 期間請求被取消，這筆沒人用的訂閱仍會被延遲取消清掉
+            sub = self.subs[symbol] = Subscription(idle_since=now)
             await self._upstream_subscribe(symbol)
 
         sub.last_used, sub.idle_since = now, None
@@ -215,8 +256,8 @@ class RealtimeHub:
         """延遲取消：沒人看超過 60 秒的代碼才 unsubscribe。"""
         now = self._clock()
         for symbol in list(self.subs):
-            sub = self.subs[symbol]
-            if symbol in self.preset or self.refs.get(symbol) or sub.idle_since is None:
+            sub = self.subs.get(symbol)  # 等待上游送出期間，這檔可能已被淘汰
+            if sub is None or symbol in self.preset or self.refs.get(symbol) or sub.idle_since is None:
                 continue
             if now - sub.idle_since >= UNSUBSCRIBE_DELAY_SECONDS:
                 await self._remove(symbol)
@@ -240,7 +281,9 @@ class RealtimeHub:
         if event == "authenticated":
             self.state, self.error = "authenticated", None
             self.candles.clear()
-            for symbol, sub in self.subs.items():
+            for symbol, sub in list(self.subs.items()):  # 送出期間可能有新訂閱加入，不能直接迭代 dict
+                if self.subs.get(symbol) is not sub:  # 送出期間已被移除
+                    continue
                 sub.upstream_id = None
                 await self._upstream_subscribe(symbol)
             self._publish(None, self.status_message())

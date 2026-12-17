@@ -60,6 +60,20 @@ def test_parse_sections_rejects(bad):
         ai_daily.parse_sections(bad)
 
 
+@pytest.mark.parametrize(
+    "text",
+    ["外資資金進場，成交值放大", "產業布局轉向半導體", "前五大的加碼與減碼跡象不明顯", "可以看到資金進場的跡象", "投資人反應買進意願升溫"],
+)
+def test_neutral_market_wording_is_allowed(text):
+    assert len(ai_daily.parse_sections(_sections(text=text))) == 4
+
+
+@pytest.mark.parametrize("text", ["建議布局半導體", "可以進場觀察", "適合分批買進", "目標價 2000 元", "逢低布局"])
+def test_advisory_wording_is_rejected(text):
+    with pytest.raises(ValueError, match="禁止用語"):
+        ai_daily.parse_sections(_sections(text=text))
+
+
 def test_generate_market_daily_failures_do_not_raise():
     snap = {"date": "2026-11-30"}
     assert ai_daily.generate_market_daily(snap, None)["status"] == "failed"

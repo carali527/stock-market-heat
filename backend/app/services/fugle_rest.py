@@ -165,20 +165,24 @@ class CandleService:
         self._clock = clock
         self.bucket = TokenBucket(RATE_PER_MINUTE, clock)
         self.ip_budget = IpBudget(IP_CALLS_PER_MINUTE, clock)
+        self._client = httpx.AsyncClient(timeout=20)
         self._cache: OrderedDict[tuple, tuple[float, list[dict[str, Any]]]] = OrderedDict()
         self._inflight: dict[tuple, asyncio.Future] = {}
         self._quote_cache: OrderedDict[tuple[str, str], tuple[float, dict[str, Any] | None]] = OrderedDict()
+        self._quote_inflight: dict[tuple[str, str], asyncio.Future] = {}
 
     async def _http_fetch(self, kind: str, symbol: str, params: dict[str, str]) -> dict[str, Any]:
-        async with httpx.AsyncClient(timeout=20) as client:
-            res = await client.get(f"{ENDPOINTS[kind]}/{symbol}", params=params, headers={"X-API-KEY": self.api_key})
+        res = await self._client.get(f"{ENDPOINTS[kind]}/{symbol}", params=params, headers={"X-API-KEY": self.api_key})
         if res.status_code == 404:  # 查無資料（例如休市日、當天還沒併入歷史資料）
             return {"data": []}
         if res.status_code == 429:
             raise ApiError(429, "RATE_LIMITED", "K 線查詢次數已達上限，請稍後再試", {"Retry-After": "60"})
         if res.status_code >= 400:
             raise ApiError(502, "UPSTREAM_ERROR", "K 線資料暫時無法取得，請稍後再試")
-        return res.json()
+        try:
+            return res.json()
+        except ValueError as exc:  # 200 但不是 JSON（例如維護頁）
+            raise ApiError(502, "UPSTREAM_ERROR", "K 線資料暫時無法取得，請稍後再試") from exc
 
     def _cache_get(self, key: tuple) -> list[dict[str, Any]] | None:
         hit = self._cache.get(key)
@@ -211,29 +215,44 @@ class CandleService:
             if self._clock() < hit[0]:
                 return hit[1]
             self._quote_cache.pop(key, None)
+        pending = self._quote_inflight.get(key)
+        if pending is not None:  # 同一檔、同一天的查詢正在進行，共用結果（SPEC §11.1：突發流量不重複打富果）
+            try:
+                return await asyncio.shield(pending)
+            except asyncio.CancelledError:
+                if not pending.cancelled():  # 是自己被取消
+                    raise
+                return None  # 負責查詢的請求被取消：盤後收盤價是附加資訊，沿用快照
         if self.bucket.available() <= QUOTE_RESERVE:
             return None
-        self.bucket.try_take(1)
+        future: asyncio.Future = asyncio.get_running_loop().create_future()
+        self._quote_inflight[key] = future
         try:
-            body = await self._fetch(
-                "historical",
-                symbol,
-                {
-                    "timeframe": "D",
-                    "from": (today - timedelta(days=QUOTE_LOOKBACK_DAYS)).isoformat(),
-                    "to": today.isoformat(),
-                },
-            )
-            quote = today_quote(normalize(body.get("data") or [], "D"), today)
-            ttl = QUOTE_HIT_SECONDS if quote else QUOTE_MISS_SECONDS
-        except Exception as exc:  # 盤後收盤價是附加資訊，失敗時退回快照
-            log.warning("盤後收盤價查詢失敗 %s：%s", symbol, exc)
-            quote, ttl = None, QUOTE_MISS_SECONDS
-        self._quote_cache[key] = (self._clock() + ttl, quote)
-        self._quote_cache.move_to_end(key)
-        while len(self._quote_cache) > QUOTE_CACHE_SIZE:
-            self._quote_cache.popitem(last=False)
-        return quote
+            self.bucket.try_take(1)
+            try:
+                body = await self._fetch(
+                    "historical",
+                    symbol,
+                    {
+                        "timeframe": "D",
+                        "from": (today - timedelta(days=QUOTE_LOOKBACK_DAYS)).isoformat(),
+                        "to": today.isoformat(),
+                    },
+                )
+                quote = today_quote(normalize(body.get("data") or [], "D"), today)
+                ttl = QUOTE_HIT_SECONDS if quote else QUOTE_MISS_SECONDS
+            except Exception as exc:  # 盤後收盤價是附加資訊，失敗時退回快照
+                log.warning("盤後收盤價查詢失敗 %s：%s", symbol, exc)
+                quote, ttl = None, QUOTE_MISS_SECONDS
+            self._quote_cache[key] = (self._clock() + ttl, quote)
+            self._quote_cache.move_to_end(key)
+            while len(self._quote_cache) > QUOTE_CACHE_SIZE:
+                self._quote_cache.popitem(last=False)
+            future.set_result(quote)
+            return quote
+        finally:
+            self._quote_inflight.pop(key, None)
+            future.cancel()  # 還沒完成就是被取消：通知等待者；已完成時沒有作用
 
     async def candles(
         self,
@@ -262,7 +281,16 @@ class CandleService:
         if cached is not None:
             return cached
         if key in self._inflight:  # 同一個查詢正在進行，共用結果
-            return await asyncio.shield(self._inflight[key])
+            shared = self._inflight[key]
+            try:
+                return await asyncio.shield(shared)
+            except asyncio.CancelledError:
+                if not shared.cancelled():  # 是自己被取消，不是共用的查詢
+                    raise
+                # 負責查詢的那個請求被取消了：自己重新查（這次會真的去抓，所以照常扣額度）
+                return await self.candles(
+                    symbol, tf, start, end, snapshot_date=snapshot_date, market_open=market_open, today=today, ip=ip
+                )
 
         requests: list[tuple[str, dict[str, str]]] = []
         if minute and start <= today <= end:
@@ -320,3 +348,4 @@ class CandleService:
             raise
         finally:
             self._inflight.pop(key, None)
+            future.cancel()  # 還沒完成就是被取消：通知等待者重試；已完成時沒有作用

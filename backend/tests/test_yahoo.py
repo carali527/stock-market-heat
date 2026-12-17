@@ -66,3 +66,24 @@ def test_endpoint_upstream_failure_returns_502(client):
 
 def test_endpoint_rejects_unknown_type(client):
     assert client.get("/api/rankings/yahoo?type=hack").status_code == 422
+
+
+def test_concurrent_requests_after_expiry_scrape_once():
+    import threading
+    import time
+
+    calls = []
+
+    def fetch(url):
+        calls.append(url)
+        time.sleep(0.1)  # 讓多個執行緒真的同時進來
+        return PAGE
+
+    rankings = yahoo.YahooRankings(fetch=fetch)
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(rankings.get("change-up"))) for _ in range(5)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(calls) == 1 and len(results) == 5

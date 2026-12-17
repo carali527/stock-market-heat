@@ -23,5 +23,8 @@
 - [0017. 個股收盤價盤後改用富果日 K](0017-after-close-quote-from-fugle.md)
 - [0018. 日 K 快取：區間包含今天時只快取 60 秒](0018-daily-candle-cache-live-window.md)
 - [0019. K 線端點：區間上限與每 IP 配額](0019-candle-endpoint-limits.md)
+- [0020. WebSocket 即時行情：Origin 檢查與伺服器端的訂閱上限](0020-websocket-origin-and-limits.md)
+- [0021. AI 禁止用語：依語境判斷，不再一律子字串比對](0021-ai-forbidden-wording-by-context.md)
+- [0022. 頁面進入 bfcache 時暫停即時連線，還原時在同一個實例上接回](0022-bfcache-pause-resume.md)
 
 新的技術決定照 [0000-template.md](0000-template.md) 新增，並同步更新 SPEC §15。

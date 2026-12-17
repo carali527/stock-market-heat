@@ -65,18 +65,29 @@ class YahooRankings:
         self._clock = clock
         self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._lock = threading.Lock()
+        self._fetch_locks = {kind: threading.Lock() for kind in PAGES}  # 每種排行同一時間只讓一個請求去爬
 
-    def get(self, kind: str) -> dict[str, Any]:
+    def _cached(self, kind: str) -> dict[str, Any] | None:
         with self._lock:
             cached = self._cache.get(kind)
             if cached and self._clock() - cached[0] < CACHE_SECONDS:
                 return cached[1]
-        url = PAGES[kind]
-        try:
-            items = parse_rank_page(self._fetch(url))
-        except Exception as exc:
-            raise ApiError(502, "UPSTREAM_ERROR", "盤中熱門暫時無法取得，請稍後再試") from exc
-        body = {"items": items, "sourceUrl": url, "fetchedAt": datetime.now(TAIPEI).isoformat(timespec="seconds")}
-        with self._lock:
-            self._cache[kind] = (self._clock(), body)
-        return body
+        return None
+
+    def get(self, kind: str) -> dict[str, Any]:
+        body = self._cached(kind)
+        if body is not None:
+            return body
+        with self._fetch_locks[kind]:
+            body = self._cached(kind)  # 等鎖的期間，前一個請求可能已經抓好了
+            if body is not None:
+                return body
+            url = PAGES[kind]
+            try:
+                items = parse_rank_page(self._fetch(url))
+            except Exception as exc:
+                raise ApiError(502, "UPSTREAM_ERROR", "盤中熱門暫時無法取得，請稍後再試") from exc
+            body = {"items": items, "sourceUrl": url, "fetchedAt": datetime.now(TAIPEI).isoformat(timespec="seconds")}
+            with self._lock:
+                self._cache[kind] = (self._clock(), body)
+            return body

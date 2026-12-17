@@ -21,3 +21,7 @@
 ## 後果
 
 全站最少可以同時服務 2–3 個使用者看即時行情，對這個網站的流量來說足夠。如果之後升級富果方案，只要調整 `MAX_SYMBOLS_PER_BROWSER` 和 `FUGLE_MAX_SUBSCRIPTIONS`。
+
+## 補充（ADR 0020）
+
+伺服器端也強制執行這個上限：每條連線最多 2 檔，同一個 IP 的所有連線合計最多 2 檔（同一檔只算一次）。前端的規則不變。調整名額時，除了上面兩個常數，也要一起調整伺服器端的 `MAX_SYMBOLS_PER_CONNECTION` 和 `MAX_SYMBOLS_PER_IP`。

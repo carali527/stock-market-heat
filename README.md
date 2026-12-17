@@ -30,7 +30,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
 cp .env.example .env        # 填入金鑰
-uvicorn app.main:app --reload --port 8000
+uvicorn app.main:app --reload --port 8000 --no-access-log
 ```
 
 產生本機快照（抓交易所與 Yahoo股市 RSS 的最新一天，寫到 `backend/.data`；步驟見 [infra/README.md](infra/README.md)）：

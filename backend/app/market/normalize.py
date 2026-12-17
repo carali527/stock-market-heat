@@ -312,8 +312,8 @@ def build_daily_rows(
 
         if base["is_etf"]:
             row["industry"] = "00"
-        elif industries is not None and code in industries:
-            row["industry"] = industries[code]
+        elif industries is not None:  # 來源成功但這檔不在清單裡 → None，和估值、營收一樣（SPEC §7.1：只有來源失敗才沿用）
+            row["industry"] = industries.get(code)
         else:
             row["industry"] = prev.get("industry")
 

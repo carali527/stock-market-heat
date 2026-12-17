@@ -100,16 +100,18 @@ def test_resubscribe_within_delay_keeps_subscription():
 def test_lru_eviction_of_unwatched_symbols():
     async def scenario():
         hub, up, clock = make_hub(max_subs=3)
-        a, _ = hub.register()
-        for s in ("1101", "2317", "2330"):
+        clients = {}
+        for s in ("1101", "2317", "2330"):  # 每檔一條連線：單一連線最多 2 檔（ADR 0020）
             clock.now += 1
-            await hub.subscribe(a, s)
+            clients[s], _ = hub.register()
+            await hub.subscribe(clients[s], s)
         await ack(hub, up)
         clock.now += 1
-        await hub.unsubscribe(a, "2317")
+        await hub.unsubscribe(clients["2317"], "2317")
         clock.now += 1
-        await hub.unsubscribe(a, "1101")  # 1101 較早被使用（last_used 較小）
+        await hub.unsubscribe(clients["1101"], "1101")  # 1101 較早被使用（last_used 較小）
 
+        a, _ = hub.register()
         await hub.subscribe(a, "2454")
         assert set(hub.subs) == {"2317", "2330", "2454"}
         assert up.events("unsubscribe") == [{"event": "unsubscribe", "data": {"id": "id-1101"}}]
@@ -259,3 +261,139 @@ def test_unregister_releases_all_symbols():
 @pytest.mark.parametrize(("attempt", "low", "high"), [(0, 2, 3), (1, 4, 5), (10, 60, 61)])
 def test_retry_delay_backoff(attempt, low, high):
     assert low <= rt.retry_delay(attempt) <= high
+
+
+def test_per_connection_cap_allows_repeats_and_frees_on_unsubscribe():
+    """ADR 0020：同一條連線最多 2 檔；重複訂閱同一檔不佔額外名額。"""
+
+    async def scenario():
+        hub, _, _ = make_hub(max_subs=5)
+        a, q = hub.register("203.0.113.7")
+        await hub.subscribe(a, "2330")
+        await hub.subscribe(a, "2317")
+        await hub.subscribe(a, "2330")
+        assert drain(q) == []
+        await hub.subscribe(a, "2454")
+        assert drain(q) == [{"type": "subscription_full", "symbol": "2454", "message": rt.CONNECTION_FULL_MESSAGE}]
+        assert "2454" not in hub.subs
+        await hub.unsubscribe(a, "2317")
+        await hub.subscribe(a, "2454")
+        assert drain(q) == [] and "2454" in hub.subs
+
+    run(scenario())
+
+
+def test_per_ip_symbol_cap_counts_every_connection_from_that_ip():
+    """ADR 0020：同一個 IP 的所有連線合計最多 2 檔；同一檔共用名額，其他 IP 不受影響。"""
+
+    async def scenario():
+        hub, _, _ = make_hub(max_subs=5)
+        a, _ = hub.register("203.0.113.7")
+        b, qb = hub.register("203.0.113.7")
+        c, _ = hub.register("198.51.100.9")
+        await hub.subscribe(a, "2330")
+        await hub.subscribe(a, "2317")
+        await hub.subscribe(b, "2330")
+        assert drain(qb) == []
+        await hub.subscribe(b, "2454")
+        assert drain(qb) == [{"type": "subscription_full", "symbol": "2454", "message": rt.IP_FULL_MESSAGE}]
+        await hub.subscribe(c, "2454")
+        assert hub.refs["2454"] == {c}
+
+    run(scenario())
+
+
+def test_connections_per_ip_are_counted_and_released():
+    async def scenario():
+        hub, _, _ = make_hub()
+        a, _ = hub.register("203.0.113.7")
+        b, _ = hub.register("203.0.113.7")
+        hub.register()  # 沒有 IP 的連線不計入
+        await hub.subscribe(a, "2330")
+        assert hub.connections_from("203.0.113.7") == 2
+        await hub.unregister(a)
+        assert hub.connections_from("203.0.113.7") == 1
+        assert hub.refs == {}
+        await hub.unregister(b)
+        assert hub.connections_from("203.0.113.7") == 0 and not hub.ip_clients
+
+    run(scenario())
+
+
+def test_cancelled_subscribe_is_swept_after_the_delay():
+    now = [0.0]
+    hub = RealtimeHub("key", max_subscriptions=5, clock=lambda: now[0])
+    hub._ensure_running = lambda: None
+    hub.state = "authenticated"
+
+    async def cancelled(symbol):
+        raise asyncio.CancelledError()  # 模擬送出訂閱時連線被取消
+
+    async def scenario():
+        cid, _ = hub.register()
+        hub._upstream_subscribe = cancelled
+        with pytest.raises(asyncio.CancelledError):
+            await hub.subscribe(cid, "2330")
+        assert "2330" in hub.subs and hub.refs == {}
+        now[0] = rt.UNSUBSCRIBE_DELAY_SECONDS
+        await hub.sweep()  # 修正前：沒有 idle_since，永遠不會被清掉
+
+    asyncio.run(scenario())
+    assert hub.subs == {}
+
+
+def test_sweep_survives_symbol_evicted_while_removing():
+    """sweep 在等上游送出時，另一個訂閱把後面的代碼淘汰掉，不能因為 KeyError 讓背景清理停止。"""
+
+    class SlowUpstream(FakeUpstream):
+        async def send(self, raw):
+            await asyncio.sleep(0.05)  # 真的送出時會讓出 event loop
+            await super().send(raw)
+
+    async def scenario():
+        hub, _, clock = make_hub(max_subs=2)
+        hub._upstream = SlowUpstream()
+        hub.subs = {
+            "A": rt.Subscription(upstream_id="1", idle_since=0.0),
+            "B": rt.Subscription(upstream_id="2", idle_since=0.0),
+        }
+        cid1, _ = hub.register()
+        cid2, _ = hub.register()
+
+        async def add_c():
+            await asyncio.sleep(0)
+            await hub.subscribe(cid1, "C")  # 還有空位，直接加入
+
+        async def add_d():
+            await asyncio.sleep(0.01)
+            await hub.subscribe(cid2, "D")  # 額度已滿：淘汰閒置的 B
+
+        await asyncio.gather(hub.sweep(), add_c(), add_d())
+        assert "A" not in hub.subs and "B" not in hub.subs
+
+    run(scenario())
+
+
+def test_reconnect_resubscribes_even_if_a_symbol_is_added_while_sending():
+    """重連認證後重新訂閱期間，有人加入新代碼，不能因為 dict 大小改變而讓連線崩潰。"""
+
+    class SlowUpstream(FakeUpstream):
+        async def send(self, raw):
+            await asyncio.sleep(0.05)  # 真的送出時會讓出 event loop
+            await super().send(raw)
+
+    async def scenario():
+        hub, _, _ = make_hub(max_subs=5)
+        hub._upstream = SlowUpstream()
+        hub.subs = {"A": rt.Subscription(), "B": rt.Subscription()}
+        cid, _ = hub.register()
+
+        async def add_c():
+            await asyncio.sleep(0.01)
+            await hub.subscribe(cid, "C")
+
+        await asyncio.gather(hub.handle_upstream({"event": "authenticated"}), add_c())
+        assert set(hub.subs) == {"A", "B", "C"}
+
+    run(scenario())
+

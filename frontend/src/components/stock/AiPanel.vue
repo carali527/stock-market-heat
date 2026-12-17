@@ -51,9 +51,15 @@ async function loadQuota() {
 onMounted(loadQuota)
 onBeforeUnmount(() => controller?.abort())
 
+// 每開始或停止一次串流就換一個代號：被取代或停止的串流，之後送來的事件和結束狀態都不寫入畫面
+let runId = 0
+
 async function run(body: Record<string, unknown>, target: 'answer' | 'follow') {
   controller?.abort()
-  controller = new AbortController()
+  const ctrl = new AbortController()
+  controller = ctrl
+  const id = ++runId
+  const isCurrent = () => id === runId
   streaming.value = true
   error.value = null
   try {
@@ -61,6 +67,7 @@ async function run(body: Record<string, unknown>, target: 'answer' | 'follow') {
       '/api/ai/stock',
       body,
       (e) => {
+        if (!isCurrent()) return
         const data = e.data as Record<string, unknown>
         if (e.event === 'meta') {
           cached.value = Boolean(data.cached)
@@ -77,12 +84,15 @@ async function run(body: Record<string, unknown>, target: 'answer' | 'follow') {
           if (target === 'answer') done.value = true
         }
       },
-      controller.signal,
+      ctrl.signal,
     )
   } catch (err) {
-    if (!isAbort(err)) error.value = errorMessage(err)
+    if (isCurrent() && !isAbort(err)) error.value = errorMessage(err)
   } finally {
-    streaming.value = false
+    if (isCurrent()) {
+      streaming.value = false
+      controller = null
+    }
     loadQuota() // 失敗時後端可能退回次數
   }
 }
@@ -114,7 +124,9 @@ function askFollowUp() {
 }
 
 function stop() {
+  runId++ // 停止後，這次串流殘留的事件和結束狀態都被忽略
   controller?.abort()
+  controller = null
   streaming.value = false
 }
 </script>

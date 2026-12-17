@@ -62,7 +62,8 @@ function newId() {
 
 export class RealtimeCoordinator {
   readonly tabId = newId()
-  readonly leader: TabLeader | null
+  private leader: TabLeader | null = null
+  private paused = false // 頁面在 bfcache 中：沒有頻道、連線與計時器
   private local = new Map<string, LocalWant>()
   private lastState = new Map<string, RealtimeState>()
   private timer: ReturnType<typeof setInterval> | null = null
@@ -76,21 +77,34 @@ export class RealtimeCoordinator {
   private states = new Map<string, RealtimeState>()
 
   constructor(private env: CoordinatorEnv) {
-    if (env.channel) {
-      this.leader = new TabLeader(this.tabId, {
-        post: (m) => env.channel!.postMessage(m),
-        isVisible: env.isVisible,
-        storage: env.storage,
-        random: env.random,
-      })
-      this.leader.onChange(() => this.onLeaderChange())
-      env.channel.addEventListener('message', this.onChannel)
-    } else {
-      this.leader = null // 不支援 BroadcastChannel：每個分頁各自連線、不限 2 檔
-    }
+    this.attachChannel()
+  }
+
+  /** 沒有 BroadcastChannel 時不建立 leader：每個分頁各自連線、不限 2 檔 */
+  private attachChannel() {
+    const channel = this.env.channel
+    if (!channel) return
+    this.leader = new TabLeader(this.tabId, {
+      post: (m) => channel.postMessage(m),
+      isVisible: this.env.isVisible,
+      storage: this.env.storage,
+      random: this.env.random,
+    })
+    this.leader.onChange(() => this.onLeaderChange())
+    channel.addEventListener('message', this.onChannel)
+  }
+
+  private detachChannel() {
+    // 先停 leader（停止時可能還要送出 leader-release），再關閉頻道
+    this.leader?.dispose()
+    this.leader = null
+    this.env.channel?.removeEventListener('message', this.onChannel)
+    this.env.channel?.close()
+    this.env.channel = null
   }
 
   get isOwner() {
+    if (this.paused) return false
     return this.leader ? this.leader.isOwner : this.local.size > 0
   }
 
@@ -153,14 +167,37 @@ export class RealtimeCoordinator {
     this.tick()
   }
 
+  /** 頁面卸載：釋放所有資源，之後不再使用這個實例 */
   dispose() {
-    this.stopTimer()
-    this.dropSocket()
-    this.leader?.dispose()
-    this.env.channel?.removeEventListener('message', this.onChannel)
-    this.env.channel?.close()
+    this.pause()
     this.local.clear()
     this.listeners.clear()
+  }
+
+  /**
+   * 頁面進入 bfcache（pagehide 且 persisted）：釋放 BroadcastChannel、WebSocket 與計時器，保留目前的訂閱。
+   * 若直接 dispose，還原後的頁面會留著已關閉的頻道，即時行情不再更新。
+   */
+  pause() {
+    if (this.paused) return
+    this.paused = true
+    this.stopTimer()
+    this.dropSocket()
+    this.detachChannel()
+    this.emit()
+  }
+
+  /** 從 bfcache 還原（pageshow 且 persisted）：重新開頻道，依目前仍在看的股票重新加入 */
+  resume(openChannel: () => ChannelLike | null) {
+    if (!this.paused) return
+    this.paused = false
+    this.env.channel = openChannel()
+    this.attachChannel()
+    this.syncEnabled()
+    // 隱藏期間沒有收到更新：向目前的 leader 要一次快取；沒有 leader 時，由自己的連線補上
+    if (this.env.isVisible()) {
+      for (const symbol of this.local.keys()) this.post({ type: 'request-snapshot', from: this.tabId, symbol })
+    }
   }
 
   // ---------- 共用 ----------
@@ -217,6 +254,7 @@ export class RealtimeCoordinator {
   }
 
   private tick() {
+    if (this.paused) return
     if (this.isOwner) {
       this.recompute()
       return
@@ -302,6 +340,9 @@ export class RealtimeCoordinator {
       this.deliverSnapshot(m.symbol, m.candles)
     } else if (m.type === 'candle') {
       const rows = this.cache.get(m.symbol) ?? new Map<string, Candle>()
+      // 跨日：伺服器跨日時不會重新推送快照，這裡要自己清掉前一天的 K 線
+      const day = m.candle.time.slice(0, 10)
+      if ([...rows.keys()].some((t) => t.slice(0, 10) !== day)) rows.clear()
       rows.set(m.candle.time, m.candle)
       this.cache.set(m.symbol, rows)
       this.post({ type: 'relay-candle', symbol: m.symbol, candle: m.candle })

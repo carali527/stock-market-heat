@@ -142,22 +142,26 @@ describe('RealtimeCoordinator', () => {
     // 兩個視窗並排、都可見：leader 不變，由 leader 轉發
     follower.visible = true
     const socket = liveSocket(leader)[0]!
-    socket.push({ type: 'snapshot', symbol: '2330', candles: [candle('09:00')] })
+    socket.push({ type: 'snapshot', symbol: '2330', candles: [candle('2026-12-17T09:00')] })
     await settle(10)
-    expect(r.log.snapshots.at(-1)).toEqual([candle('09:00')])
-    socket.push({ type: 'candle', symbol: '2330', candle: candle('09:01', 2) })
+    expect(r.log.snapshots.at(-1)).toEqual([candle('2026-12-17T09:00')])
+    socket.push({ type: 'candle', symbol: '2330', candle: candle('2026-12-17T09:01', 2) })
     await settle(10)
-    expect(r.log.candles).toEqual([candle('09:01', 2)])
+    expect(r.log.candles).toEqual([candle('2026-12-17T09:01', 2)])
 
     follower.visible = false
-    socket.push({ type: 'candle', symbol: '2330', candle: candle('09:02', 3) })
+    socket.push({ type: 'candle', symbol: '2330', candle: candle('2026-12-17T09:02', 3) })
     await settle(10)
     expect(r.log.candles).toHaveLength(1) // 隱藏時不更新畫面
 
     follower.visible = true
     follower.c.onVisibilityChange()
     await settle(10)
-    expect(r.log.snapshots.at(-1)).toEqual([candle('09:00'), candle('09:01', 2), candle('09:02', 3)])
+    expect(r.log.snapshots.at(-1)).toEqual([
+      candle('2026-12-17T09:00'),
+      candle('2026-12-17T09:01', 2),
+      candle('2026-12-17T09:02', 3),
+    ])
   })
 
   it('after handover the new leader resubscribes what the tabs need', async () => {
@@ -208,5 +212,71 @@ describe('RealtimeCoordinator', () => {
     a.c.dispose()
     await vi.runOnlyPendingTimersAsync()
     expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('pause releases the channel and socket; resume reconnects with the same subscriptions', async () => {
+    const a = tab()
+    const { log, listener } = recorder()
+    a.c.watch('2330', listener)
+    await settle()
+    expect(liveSocket(a)[0]!.subscribed).toEqual(['2330'])
+
+    a.c.pause()
+    expect(liveSocket(a)).toEqual([])
+    expect(a.c.isOwner).toBe(false)
+    await settle()
+    expect(vi.getTimerCount()).toBe(0)
+
+    a.c.resume(() => bus.channel())
+    await settle()
+    expect(a.c.isOwner).toBe(true)
+    expect(liveSocket(a)).toHaveLength(1)
+    expect(liveSocket(a)[0]!.subscribed).toEqual(['2330'])
+    expect(log.states.at(-1)).toBe('live')
+  })
+
+  it('without BroadcastChannel, pause and resume reconnect the tab on its own', async () => {
+    const a = tab(true, false)
+    a.c.watch('2330', recorder().listener)
+    await settle()
+    expect(liveSocket(a)[0]!.subscribed).toEqual(['2330'])
+
+    a.c.pause()
+    expect(liveSocket(a)).toEqual([])
+    a.c.resume(() => null)
+    await settle()
+    expect(liveSocket(a)).toHaveLength(1)
+    expect(liveSocket(a)[0]!.subscribed).toEqual(['2330'])
+  })
+
+  it('pause then dispose is safe, and resume does nothing after dispose', async () => {
+    const a = tab()
+    a.c.watch('2330', recorder().listener)
+    await settle()
+    a.c.pause()
+    a.c.dispose()
+    a.c.resume(() => bus.channel())
+    await settle()
+    expect(liveSocket(a)).toEqual([])
+  })
+})
+
+describe('跨日', () => {
+  it('drops the previous day candles from the leader cache when a new day starts', async () => {
+    const leader = tab()
+    leader.c.watch('2330', recorder().listener)
+    await settle()
+    const follower = tab(false)
+    const r = recorder()
+    follower.c.watch('2330', r.listener)
+    await settle()
+    const socket = liveSocket(leader)[0]!
+    socket.push({ type: 'snapshot', symbol: '2330', candles: [candle('2026-12-16T13:30')] })
+    socket.push({ type: 'candle', symbol: '2330', candle: candle('2026-12-17T09:00') })
+    await settle(10)
+    follower.visible = true
+    follower.c.onVisibilityChange()
+    await settle(10)
+    expect(r.log.snapshots.at(-1)).toEqual([candle('2026-12-17T09:00')])
   })
 })

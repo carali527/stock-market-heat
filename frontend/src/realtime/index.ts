@@ -2,13 +2,17 @@
 // 不論目前是 leader 或 follower，都回傳同樣的 candles、lastCandle、state。
 
 import { computed, onScopeDispose, ref, shallowRef, toValue, watch, type MaybeRefOrGetter, type Ref } from 'vue'
-import { CHANNEL_NAME, RealtimeCoordinator, type RealtimeState } from './coordinator'
+import { CHANNEL_NAME, RealtimeCoordinator, type ChannelLike, type RealtimeState } from './coordinator'
 import { RealtimeSocket, type Candle } from './socket'
 
 export type { Candle } from './socket'
 export type { RealtimeState } from './coordinator'
 
 let coordinator: RealtimeCoordinator | null = null
+
+function openChannel(): ChannelLike | null {
+  return typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null
+}
 
 export function getCoordinator(): RealtimeCoordinator {
   if (coordinator) return coordinator
@@ -19,14 +23,21 @@ export function getCoordinator(): RealtimeCoordinator {
     storage = null // 隱私模式等情況：任期 counter 改用 Date.now()
   }
   const c = new RealtimeCoordinator({
-    channel: typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null,
+    channel: openChannel(),
     isVisible: () => document.visibilityState === 'visible',
     storage,
     createSocket: (onMessage, onConnection) => new RealtimeSocket(onMessage, onConnection),
   })
   document.addEventListener('visibilitychange', () => c.onVisibilityChange())
   window.addEventListener('focus', () => c.onFocus())
-  window.addEventListener('pagehide', () => c.dispose())
+  window.addEventListener('pagehide', (event) => {
+    // 進入 bfcache 時先釋放頻道與連線，還原（pageshow）時再接回同一個實例
+    if (event.persisted) c.pause()
+    else c.dispose()
+  })
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) c.resume(openChannel)
+  })
   coordinator = c
   return c
 }

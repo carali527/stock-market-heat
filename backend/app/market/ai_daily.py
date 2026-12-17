@@ -5,6 +5,7 @@
 
 import json
 import logging
+import re
 from collections.abc import Callable
 from datetime import datetime
 from typing import Any
@@ -16,8 +17,15 @@ log = logging.getLogger(__name__)
 
 SECTION_TITLES = ("整體", "產業", "關注焦點", "留意事項")
 
-# 出現這些字眼就視為給了建議，整份作廢（SPEC §10.1）
-FORBIDDEN_TERMS = ("推薦", "買進", "賣出", "加碼", "減碼", "目標價", "進場", "出場", "停損", "停利", "逢低", "布局")
+# 只要出現就視為給了建議，整份作廢（SPEC §10.1）
+FORBIDDEN_TERMS = ("推薦", "目標價", "停損", "停利", "逢低")
+# 這些詞在財經描述裡也常是中性用法（「資金進場」「產業布局」「外資加碼」）。
+# 只有緊接在建議語氣之後才算違規，例如「建議布局」「可以進場」「適合分批買進」。
+ADVISORY_TERMS = ("買進", "賣出", "加碼", "減碼", "進場", "出場", "布局")
+ADVISORY_CUES = ("建議", "可以", "可再", "適合", "值得", "應該", "不妨", "考慮")  # 不用單字「應」「可」「宜」：會誤傷「反應」「可能」「便宜」
+ADVISORY_PATTERN = re.compile(
+    "(?:" + "|".join(ADVISORY_CUES) + r")[^。！？；;，,\n]{0,2}(?:" + "|".join(ADVISORY_TERMS) + ")"
+)
 
 SYSTEM_PROMPT = """你是台股盤後資料的解說員。規則：
 1. 只能根據使用者提供的表格資料敘述，不可加入表格以外的資訊、新聞或推測原因。資料不足的地方寫「資料不足」。
@@ -84,6 +92,15 @@ def build_prompt(snapshot: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def find_forbidden(text: str) -> list[str]:
+    """文字裡命中的禁止用語（SPEC §10.1）；沒有命中就是空的。"""
+    return [t for t in FORBIDDEN_TERMS if t in text] + ADVISORY_PATTERN.findall(text)
+
+
+def has_forbidden_wording(text: str) -> bool:
+    return bool(find_forbidden(text))
+
+
 def parse_sections(text: str) -> list[dict[str, str]]:
     text = text.strip()
     if text.startswith("```"):
@@ -93,8 +110,7 @@ def parse_sections(text: str) -> list[dict[str, str]]:
     out = [{"title": str(s["title"]).strip(), "text": str(s["text"]).strip()} for s in sections]
     if tuple(s["title"] for s in out) != SECTION_TITLES or not all(s["text"] for s in out):
         raise ValueError("段落標題或內容不符合格式")
-    joined = "".join(s["text"] for s in out)
-    hits = [t for t in FORBIDDEN_TERMS if t in joined]
+    hits = [h for s in out for h in find_forbidden(s["text"])]  # 逐段檢查，不跨段拼接
     if hits:
         raise ValueError(f"輸出包含禁止用語：{hits}")
     return out

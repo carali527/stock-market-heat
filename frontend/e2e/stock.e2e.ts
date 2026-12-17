@@ -194,6 +194,26 @@ test('多分頁：只有一條連線，最近看的 2 檔即時，第 3 檔名�
   await expect(p3.getByText('由此分頁連線')).toHaveCount(0)
 })
 
+test('bfcache：頁面進入 bfcache 再還原後，即時行情自動接回', async ({ context }) => {
+  await mockApi(context)
+  const stats = mockRealtime(context)
+  const page = await context.newPage()
+  await page.goto('/stocks/2330?tab=realtime')
+  await expect(live(page)).toBeVisible({ timeout: 10_000 })
+  await expect.poll(() => stats.open.size).toBe(1)
+  const opened = stats.opened
+
+  // 模擬進入 bfcache：連線要先關閉（字串形式，理由同 VISIBILITY_SCRIPT）
+  await page.evaluate(`window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }))`)
+  await expect.poll(() => stats.open.size).toBe(0)
+
+  // 模擬從 bfcache 還原：自動重新連線，並恢復原本的訂閱
+  await page.evaluate(`window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }))`)
+  await expect.poll(() => stats.opened).toBeGreaterThan(opened)
+  await expect.poll(() => [...stats.open].flatMap((ws) => [...stats.subscriptions.get(ws)!])).toEqual(['2330'])
+  await expect(live(page)).toBeVisible({ timeout: 10_000 })
+})
+
 test('公告頁：站內頁面、SEO 標題、資料來源連結', async ({ context, page }) => {
   await mockApi(context)
   await context.route(/\/api\/stocks\/\w+\/announcements\//, (r) =>
@@ -297,6 +317,33 @@ test('AI 超過次數時顯示中文訊息', async ({ context, page }) => {
   await page.goto('/stocks/2330?tab=ai')
   await page.getByRole('button', { name: /估值與營收/ }).click()
   await expect(page.getByRole('alert')).toContainText('今日 AI 使用次數已達上限，請明天再試')
+})
+
+test('AI 分頁：串流中按停止，再切換範本時只顯示新的回答', async ({ context, page }) => {
+  await mockApi(context)
+  await context.route('**/api/ai/quota', (r) =>
+    r.fulfill({
+      json: { remainingToday: 10, dailyLimit: 10, globalRemaining: 190, resetAt: '2026-12-02T00:00:00+08:00' },
+    }),
+  )
+  await context.route('**/api/ai/stock', (r) => {
+    const body = r.request().postDataJSON() as { template: string }
+    // 近期走勢：一直停在串流中，直到使用者按停止
+    if (body.template === 'trend') return
+    return r.fulfill({
+      headers: { 'Content-Type': 'text/event-stream' },
+      body: sseBody('### 支撐與壓力\n- 新的回答', { cached: false, remainingToday: 9 }),
+    })
+  })
+  await page.goto('/stocks/2330?tab=ai')
+  await page.getByRole('button', { name: /近期走勢/ }).click()
+  await expect(page.getByRole('button', { name: '停止' })).toBeVisible()
+  await page.getByRole('button', { name: '停止' }).click()
+  await expect(page.getByRole('button', { name: '停止' })).toHaveCount(0)
+
+  await page.getByRole('button', { name: /支撐與壓力/ }).click()
+  await expect(page.getByText('新的回答')).toBeVisible()
+  await expect(page.getByRole('button', { name: '停止' })).toHaveCount(0)
 })
 
 test('從選股器進入個股頁：AI 提供「為何符合篩選條件」並帶上條件', async ({ context, page }) => {

@@ -25,3 +25,7 @@ AI 端點會花 Gemini 的費用，需要防止被濫用。網站沒有登入，
 - 用 curl 可以偽造 `Origin`，所以 Origin 檢查只能擋瀏覽器。
 - 真正的成本防線，是限流和全站每日上限。
 - 如果之後要真正驗證身分，應該導入登入，或使用 Cloud Armor、reCAPTCHA Enterprise 這類服務。
+
+## 補充（ADR 0020）
+
+`/ws/realtime` 握手時也檢查 `Origin`，規則相同：只接受 `PUBLIC_ORIGIN` 內的來源，沒有 `Origin` 也拒絕。這仍然只擋瀏覽器，不是身分驗證。

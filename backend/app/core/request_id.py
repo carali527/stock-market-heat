@@ -1,6 +1,8 @@
 """X-Request-ID：沿用前端帶來的值，沒有就由後端產生（SPEC §11.3）。"""
 
+import logging
 import re
+import time
 import uuid
 from contextvars import ContextVar
 
@@ -24,7 +26,12 @@ def _incoming(scope: Scope) -> str:
     return uuid.uuid4().hex
 
 
+access_log = logging.getLogger("access")
+
+
 class RequestIdMiddleware:
+    """設定 requestId，並在每個 HTTP 請求結束時寫一行 access log（SPEC §11.3）。"""
+
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
 
@@ -35,9 +42,12 @@ class RequestIdMiddleware:
 
         request_id = _incoming(scope)
         token = _request_id.set(request_id)
+        started = time.perf_counter()
+        status: dict[str, int] = {}
 
         async def send_with_header(message: Message) -> None:
             if message["type"] == "http.response.start":
+                status["code"] = message["status"]
                 message.setdefault("headers", [])
                 message["headers"].append((b"x-request-id", request_id.encode("latin-1")))
             await send(message)
@@ -45,4 +55,19 @@ class RequestIdMiddleware:
         try:
             await self.app(scope, receive, send_with_header)
         finally:
+            if scope["type"] == "http":
+                access_log.info(
+                    "%s %s",
+                    scope.get("method", ""),
+                    scope.get("path", ""),
+                    extra={
+                        "fields": {
+                            "stage": "http",
+                            "method": scope.get("method", ""),
+                            "path": scope.get("path", ""),
+                            "status": status.get("code", 500),
+                            "latencyMs": round((time.perf_counter() - started) * 1000, 1),
+                        }
+                    },
+                )
             _request_id.reset(token)

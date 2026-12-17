@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.core.errors import install_error_handlers
+from app.core.logging_json import setup_logging
 from app.core.request_id import RequestIdMiddleware
 from app.market.store import get_store
 from app.routers import ai, health, market, rankings, realtime, screener, seo, spa, stocks
@@ -39,15 +40,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 def _has_symbol(app: FastAPI, symbol: str) -> bool:
-    try:
-        return symbol in app.state.snapshots.latest().rows
-    except Exception:
-        return False
+    # 在 event loop 上呼叫，所以只看記憶體中的快照，不觸發讀檔（SPEC §15.6）
+    snap = app.state.snapshots.peek_latest()
+    return snap is not None and symbol in snap.rows
 
 
 def create_app() -> FastAPI:
+    setup_logging()
     app = FastAPI(
-        title="stock-market-heat", docs_url="/api/docs", openapi_url="/api/openapi.json", lifespan=lifespan
+        title="stock-market-heat", docs_url=None, openapi_url=None, lifespan=lifespan  # 不對外公開 API 清單（SPEC §11.4）
     )
     app.state.snapshots = SnapshotService(get_store())
     app.state.yahoo = YahooRankings()

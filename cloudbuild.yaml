@@ -65,7 +65,7 @@ steps:
       - --set-env-vars=SNAPSHOT_BUCKET=${_SNAPSHOT_BUCKET},GEMINI_MODEL=${_GEMINI_MODEL},PUBLIC_ORIGIN=${_PUBLIC_ORIGIN}
       - --set-secrets=FUGLE_API_KEY=FUGLE_API_KEY:latest,GEMINI_API_KEY=GEMINI_API_KEY:latest
 
-  # 兩個 Job 和服務用同一個 image（SPEC §12.2 第 5 步）。
+  # 三個 Job（daily、backfill、probe）和服務用同一個 image（SPEC §12.2 第 5 步）。
   # 第一次部署時 Job 還沒建立（要用這次 build 出來的 image 建），所以不存在的 Job 先跳過。
   - id: update-jobs
     name: gcr.io/google.com/cloudsdktool/cloud-sdk:slim
@@ -74,7 +74,7 @@ steps:
       - -c
       - |
         set -e
-        for job in ${_SERVICE}-daily ${_SERVICE}-backfill; do
+        for job in ${_SERVICE}-daily ${_SERVICE}-backfill ${_SERVICE}-probe; do
           if gcloud run jobs describe "$$job" --region=${_REGION} >/dev/null 2>&1; then
             gcloud run jobs update "$$job" --image=${_IMAGE} --region=${_REGION}
           else

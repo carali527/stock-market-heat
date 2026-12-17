@@ -181,6 +181,7 @@
   - 非即時的 REST 分 K 重新整理失敗（例如 429）時，保留上一次成功的圖，並標示「更新失敗」和原因；還沒有任何成功資料時才顯示錯誤訊息。
 - **AI 解讀分頁**：
   - 提供範本按鈕（§10.2），回答以串流顯示，可以追問一次。
+  - 同一時間只跑一個串流。按「停止」，或切換到其他範本之後，舊的串流不再更新畫面。
   - 一打開分頁就顯示「今日剩餘 N 次」（由 `GET /api/ai/quota` 取得，不必先問一次）。回答以 Markdown 呈現。
   - 回答下方附上免責提示。
 - **多分頁連線治理**（§9.4）：同一個瀏覽器開多個分頁時，只有 leader 分頁持有 WebSocket，其他分頁的行情由 leader 轉發。
@@ -208,7 +209,9 @@
 - **用途**：設計稿是**視覺參考**，資料一律來自 §8 的 API。
 - 設計稿和 spec 衝突時，**功能與資料以 spec 為準，視覺以設計稿為準**。
 
-### 4.2 設計稿待補（spec 有、設計稿 v0.2 還沒有）
+### 4.2 設計稿差距（已決定不再補）
+
+手機版已確認沒有跑版。下表是設計稿 v0.2 與 spec 的差距，決定不再補充設計稿。
 
 | 項目 | spec 位置 |
 |---|---|
@@ -335,7 +338,7 @@
 ### 6.1 總覽
 
 ```
-                 ┌──────────── Cloud Scheduler（週一至週五 13–16 點每小時、18:00 / 21:00；週二至週六 07:00）
+                 ┌──────────── Cloud Scheduler（週一至週五 13:00；週二至週六 07:00；18:00 / 21:00 已於 2026/12/16 暫停）
                  ▼
   Cloud Run Job「daily」── 交易所 OpenAPI（含休市日）、Yahoo股市 RSS 新聞列表
                  │          → 正規化 → 指標 → 關注度 → AI 每日解讀
@@ -372,7 +375,7 @@ stock-market-heat/
   .github/workflows/ci.yml  # 推送到 main 的 CI（§12.2）
   docs/adr/
   infra/                 # 建立 GCP 資源的 gcloud 指令
-  Dockerfile             # 服務和兩個 Job 共用同一個 image
+  Dockerfile             # 服務和三個 Job 共用同一個 image
   .dockerignore
   cloudbuild.yaml
 ```
@@ -383,7 +386,7 @@ stock-market-heat/
 
 ### 7.1 流程
 
-**Cloud Run Job「daily」**：Cloud Scheduler 在週一至週五 13:00–16:00 每小時、18:00、21:00，以及週二至週六 07:00（Asia/Taipei）觸發（§7.6）。
+**Cloud Run Job「daily」**：Cloud Scheduler 在週一至週五 13:00，以及週二至週六 07:00（Asia/Taipei）觸發（§7.6）。
 1. 抓取 §5.1 的資料（上市、上櫃共 10 次請求，加上休市日 1 次、大盤指數 2 次），以及 Yahoo股市 RSS 的新聞列表。
 2. 檢查資料日期。以下情況直接結束：
    - 資料日期不是今天，也不是今天之前最近一個交易日（交易所還沒更新）。
@@ -444,7 +447,7 @@ backfill/checkpoint.json
 - **數字清洗**：去掉千分位逗號；`--` 和空字串轉成 `null`。
 - **日期**：民國年轉西元年。
 - **漲跌幅**：`change_pct` 用前一日收盤價計算。
-- **月營收和產業**：每一天都帶入最新一期的資料。
+- **月營收、產業、估值**：來源成功時，每一天帶入當天來源的資料；來源成功但沒有這檔時留空（`null`），不沿用前一日。來源失敗時才沿用前一日的值（見 §7.1 單一來源失敗）。ETF 的產業固定為 `00`。
 
 ### 7.4 指標與關注度（純函式，必須有單元測試）
 
@@ -502,10 +505,12 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 門檻值放在設定檔，可以調整。
 
 ### 7.6 排程、冪等與市場狀態
-- **排程時間**：週一至週五 13:00–16:00 每小時，加上週一至週五 18:00、21:00，以及週二至週六 07:00。
-  - 實測：櫃買在當天傍晚已更新（12/07 16:02 已是 12/07）。證交所 `STOCK_DAY_ALL` 在 12/07 21:00 仍是 12/04；但 12/08 07:01 建立的 12/07 快照已確認上市、上櫃都是 12/07，所以證交所最晚在 12/08 07:00 前已更新。更早的單次觀察（隔天 12:14 才更新）與此不一致，以這些紀錄為準。
-  - 產生快照要求上市、上櫃的資料日期相同，不同時回傳 `not_ready`（`daily.py`）。因此 13:00–16:00 每小時與 18:00、21:00、07:00 的排程都可能成功；已成功的快照不會被重複產生。快照已存在、市場解讀還沒成功時，會改為重新產生解讀（`ai_retried`，見 §7.1）。
-- **接受的資料日期**：今天，或今天之前最近一個交易日（中間只隔休市日也算）。後者讓隔天中午之後能補產生前一個交易日的快照；更舊的資料視為交易所尚未更新。`latest.json` 只會往後移（日期比目前的舊就不更新），補產生不會讓網站倒退。
+- **排程時間**：週一至週五 13:00，以及週二至週六 07:00。18:00、21:00 的排程已於 2026/12/16 暫停。依 12/02–12/16 的紀錄，快照只在 07:00 產生；13:00 的排程主要用來重試 AI 解讀，快照已存在時會跳過。
+  - 實測：櫃買在當天傍晚已更新（實測 7 個交易日，16:00 至 18:04 的檢查都已是當天；12/07 16:02 已是 12/07）。證交所 `STOCK_DAY_ALL` 在當天 21:00 的檢查仍是前一個交易日（實測 8 個交易日，12/02 至 12/11）；隔天 07:00 排程的第一個請求（約 07:00:10–07:00:20）都已經是前一個交易日的資料（實測 7 個早上：12/04、12/05、12/08 至 12/12）。探測 Job 的 Last-Modified 量到：證交所約在隔天 05:20（台北時間；12/12、12/15、12/16 三次都是 05:20:44），櫃買約在當天 16:00（12/14、12/15、12/16 都是 16:00:06）。以這幾次觀察，07:00 前證交所已經更新；樣本還少，仍要看之後的紀錄是否穩定。07:00 只是第一次能看到前一交易日資料的檢查，不是證交所的更新時間；更新晚於 07:00 時，13:00 之後的排程會補上。
+  - 12/03 12:15 的非排程執行第一次看到 12/02 的資料已更新（12/02 21:00 的檢查還沒有）。這只代表更新發生在這段時間內，不是「12:14 才更新」，也不與 07:00 的紀錄衝突。
+  - 產生快照要求上市、上櫃的資料日期相同，不同時回傳 `not_ready`（`daily.py`）。因此 07:00 與 13:00 的排程都可能成功；已成功的快照不會被重複產生。快照已存在、市場解讀還沒成功時，會改為重新產生解讀（`ai_retried`，見 §7.1）。
+  - 持續量測：`stock-market-heat-probe`（見 infra/README.md）每 30 分鐘記錄一次證交所 `STOCK_DAY_ALL` 與櫃買 `tpex_mainboard_daily_close_quotes` 的資料日期與 Last-Modified（台北時間）。櫃買的 Last-Modified 在 12/12 17:48 查到是 16:00:06，18:17 查到變成 18:00:06，但資料日期都是 12/11；所以判斷更新要看資料日期何時變，不能只看 Last-Modified。
+- **接受的資料日期**：今天，或今天之前最近一個交易日（中間只隔休市日也算）。後者讓隔天早上之後能補產生前一個交易日的快照；更舊的資料視為交易所尚未更新。`latest.json` 只會往後移（日期比目前的舊就不更新），補產生不會讓網站倒退。
   - 本機開發可以加 `--allow-past`（`python -m app.market.jobs.daily --allow-past`），接受交易所目前提供的最新一天，即使不是今天。
 - **冪等**：`daily/{date}` 已經存在時，跳過正規化。快照已經存在時直接結束（`already_done`），但市場解讀還沒成功時例外，見 §7.1 步驟 2。可以用 `--force` 強制重建。
 - **休市日**：資料是前一個交易日、而且已經有快照時，直接結束並記錄 log（`休市` 或 `交易所尚未更新`），不算錯誤；但市場解讀還沒成功時例外，見 §7.1 步驟 2。
@@ -618,6 +623,7 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 **`GET /api/stocks/{symbol}/announcements/{id}`**
 - 回應：公告詳細內容（見 §8.0 `Announcement`）。找不到時回傳 404 和中文訊息「查無此公告」。
 - 資料來自 GCS 中保存的每日重大訊息（`raw/twse_ann`、`raw/tpex_ann`）；保存範圍和 `raw/` 的 lifecycle 一致（§12.1）。
+- 限流：每個 IP 每分鐘最多 20 次（`ANNOUNCEMENT_CALLS_PER_MINUTE = 20`）。超過時回 429 和統一格式的 `RATE_LIMITED`，並帶 `Retry-After`。查無的 ID 也會讀 GCS，所以要限制（§15.22）。
 
 - `GET /api/stocks/{symbol}/candles?tf=D|W|M|1|5|15|30|60&from=YYYY-MM-DD&to=YYYY-MM-DD`
   - 回應：`{symbol, tf, from, to, candles: [{time, open, high, low, close, volume}]}`。`time` 在日／週／月 K 是日期，分 K 是帶 `+08:00` 的時間；`volume` 一律是股數。
@@ -671,6 +677,11 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 ### 8.3 即時
 `WS /ws/realtime`
 
+**連線條件**（ADR 0020、§15.19）
+- `Origin` 必須在 `PUBLIC_ORIGIN` 內；不在或沒有 `Origin` 時，先送出 `{"error": {"code": "FORBIDDEN_ORIGIN", "message", "requestId"}}`，再以 1008 關閉。
+- 同一個 IP（取法同 §10.4）最多 20 條連線。超過時送出 `{"error": {"code": "RATE_LIMITED", "message", "requestId"}}`，再以 1013 關閉。
+- 單一連線每秒最多 10 則訊息（訂閱與取消都算）。超過時送出同樣格式的 `RATE_LIMITED` error，再以 1008 關閉（ADR 0020、§15.19）。正常的前端遠低於這個值。
+
 **Client → Server**
 - `{"action":"subscribe","symbol":"2330"}`
 - `{"action":"unsubscribe","symbol":"2330"}`
@@ -679,7 +690,10 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 - `{"type":"status","state":"authenticated|reconnecting|error","message?"}`
 - `{"type":"snapshot","symbol","candles":[]}`
 - `{"type":"candle","symbol","candle":{}}`
-- `{"type":"subscription_full","symbol","message":"即時訂閱已滿，已改用非即時資料"}`
+- `{"type":"subscription_full","symbol","message"}`：`message` 依原因不同：
+  - 全站的富果名額用完：「即時訂閱已滿，已改用非即時資料」
+  - 同一條連線超過 2 檔：「同一條連線的即時訂閱已滿，已改用非即時資料」
+  - 同一個 IP 的所有連線合計超過 2 檔（同一檔只算一次）：「同一個網路的即時訂閱已滿，已改用非即時資料」
 - `{"type":"heartbeat"}`：每 15 秒一次，讓前端「35 秒沒收到訊息就重連」不會在沒有成交時誤判。
 - 代碼不在快照裡時回 `{"type":"status","state":"error","symbol","message":"查無此股票"}`，不送給富果。
 - `candle` 的 `volume` 是股數（和 candles API 一致）。
@@ -687,6 +701,7 @@ attention = w_vol·z_vol + w_move·z_move                   # 預設權重 0.67 
 **說明**
 - 後端只維持一條富果 WebSocket 連線，訂閱管理見 §11.1。
 - Cloud Run 的單一請求最長 60 分鐘（服務設定 `--timeout=3600`）。所以瀏覽器的 WebSocket **最多 60 分鐘會被切斷一次**，這是預期中的行為。前端的重連機制（§9.3）會自動接回，並重新送出訂閱。
+- 連線條件與上限（每條連線、每個 IP 的檔數）見 §15.19。前端的 2 檔（§9.4）是第一層，伺服器的上限是第二層。
 
 ### 8.4 AI
 - `GET /api/ai/market-daily?date=`：回傳預先產生的解讀 `{date, status, sections: [{title, text}]}`。四段的 `title` 固定為「整體」「產業」「關注焦點」「留意事項」。
@@ -791,7 +806,7 @@ Vue 3、Vite、TypeScript、Pinia、Tailwind v4、lightweight-charts、Vitest（
 - 其他分頁（follower）不建立連線，改由 leader 轉發行情。
 - 即時分頁的標示：leader 顯示「由此分頁連線」，收到轉發的 follower 顯示「透過其他分頁連線」。兩者都是即時行情。
 - 隱藏中的分頁不渲染高頻更新。
-- 每個瀏覽器最多同時即時訂閱 **2 檔**（`MAX_SYMBOLS_PER_BROWSER = 2`），保護全站的訂閱預算。
+- 每個瀏覽器最多同時即時訂閱 **2 檔**（`MAX_SYMBOLS_PER_BROWSER = 2`），保護全站的訂閱預算。伺服器端也有每條連線與每 IP 的同樣上限（§15.19）。
 
 **A. leader 選舉**
 
@@ -819,7 +834,7 @@ Vue 3、Vite、TypeScript、Pinia、Tailwind v4、lightweight-charts、Vitest（
   - 使用者切換到某個分頁時，該分頁送出 `request-leader`，連線就跟著使用者移動。
   - 分頁變成隱藏時，取消還沒完成的爭取。
   - 兩個視窗並排、都可見時，leader 不會變動，另一個視窗由 leader 轉發。
-- **降級**：瀏覽器不支援 BroadcastChannel 時，每個分頁各自連線，功能仍然正常（不轉發、不限 2 檔）。
+- **降級**：瀏覽器不支援 BroadcastChannel 時，每個分頁各自連線，功能仍然正常。不轉發，也不做瀏覽器層的 2 檔限制；伺服器的每 IP 2 檔上限仍然適用（§15.19）。
 - **隱藏的分頁開啟即時功能時**不送 `request-leader`，先當 follower，避免搶走可見分頁的 leader。
 
 **B. 訂閱合併與轉發**
@@ -856,6 +871,12 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 }
 ```
 
+**C. 頁面生命週期（bfcache）**
+- 分頁進入 bfcache（`pagehide` 且 `persisted`）時呼叫 `pause()`：關閉 BroadcastChannel、WebSocket 與計時器，保留目前的訂閱。暫停中的分頁不是 leader，也不送出 `want`。
+- 還原（`pageshow` 且 `persisted`）時呼叫 `resume()`：重新開 BroadcastChannel，依目前仍在看的股票重新加入；可見時向 leader 要一次快取。JS 狀態沒有遺失，仍是同一個實例。
+- 一般卸載（`pagehide` 且非 `persisted`）呼叫 `dispose()`，之後不再使用這個實例。
+- 進入 bfcache 時若直接 `dispose()`，還原後的頁面會留著已關閉的頻道和已清空的訂閱，即時行情不再更新。
+
 **驗收與測試**
 - **單元測試**（Vitest，使用 fake timers，並模擬 BroadcastChannel 和 visibilityState）：
   - 單一分頁啟用後，成為 leader。
@@ -870,10 +891,14 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
   - follower 超過 3 秒沒送 `want` 時，leader 取消該檔的訂閱。
   - 隱藏的分頁不更新畫面；變成可見後，透過 `request-snapshot` 補齊資料。
   - 交接後，新的 leader 會重新訂閱各分頁需要的股票。
+  - 暫停（bfcache）後釋放頻道與連線；還原後同一個實例重新加入，恢復原本的訂閱。
+  - 沒有 BroadcastChannel 時，暫停與還原同樣會釋放與重新建立連線（不經過 leader）。
+  - 一般卸載（`pagehide` 且非 `persisted`）釋放頻道，之後的 `pageshow` 不會重新開啟。
 - **E2E**（Playwright，同一個 context 開 3 個 page，各自看不同股票）：
   - 只有 1 條 `/ws/realtime` 連線。
   - 有 2 個 page 會即時更新，第 3 個顯示名額已滿。
   - 切換到另一個 page 時，連線跟著移過去。
+  - 頁面進入 bfcache 再還原（模擬 `pagehide`、`pageshow` 且 `persisted`）：連線先關閉，還原後自動重新連線，並恢復原本的訂閱。
 
 設計取捨見 §15.1。
 
@@ -887,7 +912,10 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
   - 資料中沒有的內容，要回答「資料不足」。
 - **不給建議**：
   - 系統提示詞禁止買賣建議、目標價和報酬預測。
-  - 後端也會檢查輸出內容，出現禁止用語時就中止，並送出 `error` 事件。
+  - 後端也會檢查輸出內容（判斷方式見 §15.20）：
+    - 「推薦」「目標價」「停損」「停利」「逢低」只要出現就視為建議。
+    - 「買進」「賣出」「加碼」「減碼」「進場」「出場」「布局」只有緊接在建議語氣之後才算違規，例如「建議布局」「可以進場」「適合分批買進」。「資金進場」「產業布局」照常顯示。
+    - 個股解讀（串流）出現違規就中止，送出 `error`（`UNSAFE_OUTPUT`）。自然語言轉篩選只捨棄說明文字，條件照常回傳。每日市場解讀整份作廢，首頁顯示「解讀暫時無法產生」。
   - 每則回答下方都附上免責提示。
 - **模型與 SDK**：模型由 `GEMINI_MODEL` 指定，使用 `google-genai` SDK 的串流 API，安全設定沿用 SDK 預設值。
 - **呈現**：回答以 Markdown 的子集呈現（小標題、段落、條列、粗體），前端直接產生元素、不使用 `v-html`，模型輸出不會被當成 HTML。
@@ -928,7 +956,7 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 - **同題快取**：
   - key 是 `(symbol, template, asOf)`（`explain_screen` 再加上篩選條件），存在記憶體中，當天結束後失效。
   - 追問不快取。
-- **限流存在記憶體**：服務最多只有 1 個 instance（§12），所以把限流計數放在記憶體就夠了。代價是冷啟動時計數會歸零，這個取捨見 §15.6。
+- **限流存在記憶體**：服務最多只有 1 個 instance（§12），所以把限流計數放在記憶體就夠了。代價是冷啟動時計數會歸零，這個取捨見 §15.6。閒置 IP 的每分鐘紀錄每分鐘清理一次；查詢 `/api/ai/quota` 不會為新 IP 建立紀錄。
 
 ---
 
@@ -959,17 +987,17 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 **兩層連線治理**
 
 前端的多分頁治理（§9.4）加上後端的訂閱預算，形成兩層保護：
-- **瀏覽器層**：每個瀏覽器只有一條連線，最多即時訂閱 2 檔。
-- **伺服器層**：全站只有一條連到富果的連線，訂閱數不超過方案上限（5）。
+- **瀏覽器層**：每個瀏覽器只有一條連線，最多即時訂閱 2 檔（前端強制；伺服器也檢查，見 §15.19）。
+- **伺服器層**：全站只有一條連到富果的連線，訂閱數不超過方案上限（5）。同一條連線最多 2 檔，同一個 IP 的所有連線合計最多 2 檔，同一個 IP 最多 20 條連線（§15.19）。
 
 ### 11.2 效能
 - 快照載入記憶體後，`/api/screener` 的 p95 小於 100ms（約 2,350 列，全部在記憶體中篩選）。
 - 首頁第一次載入只發一個主要請求（`/api/market/overview`）。Yahoo 區塊之後再非同步載入。
-- 冷啟動時（最少 0 個 instance），快照要在 3 秒內載入完成。
+- 冷啟動時（最少 0 個 instance），目標是快照在 3 秒內載入完成。實測（2026/12/12–12/16，96 次冷啟動）：應用程式啟動（含快照載入）0.3–0.6 秒；從開新 instance 到應用程式就緒，中位數 6.7 秒（最快 2.8 秒，最慢 10.0 秒）。大部分時間花在平台啟動，所以用「開新 instance 到就緒」計算時，目標沒有達成。
 
 ### 11.3 可觀測性
 - 每個請求都有 `X-Request-ID`：前端有帶就沿用，沒帶就由後端產生。
-- 使用結構化 JSON log，欄位包含 stage、requestId、latency、upstream、status。
+- 結構化 JSON log（`app/core/logging_json.py`）：每行一個 JSON 物件，欄位為 `time`（台北時間）、`level`、`logger`、`message`，在請求內另有 `requestId`；有額外欄位時一併輸出（例如 `stage`、`latencyMs`）。每個 HTTP 請求結束時，`access` logger 寫一行：`stage` 為 `http`，並含 `requestId`、`method`、`path`、`status`、`latencyMs`。上游（富果、Yahoo 等）失敗目前是純文字的 warning 行，不含 `upstream` 欄位。這是刻意縮減的範圍；日後要做，需要在各上游 client 統一標記來源。Dockerfile 啟動 uvicorn 時加了 `--no-access-log`，請求 log 只由上面的 access 行輸出，不會出現兩種格式。daily Job 與 backfill Job 維持原本的 JSON 摘要（見下一條），requestId 也出現在 `X-Request-ID` 標頭、錯誤回應與 AI 串流的 `meta` 事件。
 - daily Job 結束時輸出一行摘要 log，內容包含：資料日期、各來源筆數、失敗的來源、耗時。
 
 ### 11.4 安全
@@ -1007,11 +1035,11 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 | GCP 專案 | 新建，區域 `asia-east1` |
 | Artifact Registry | Docker repo `stock-market-heat` |
 | Cloud Run 服務 | `stock-market-heat`<br>最少 0、最多 1 個 instance，`--timeout=3600`，允許未驗證的請求 |
-| Cloud Run Job | `stock-market-heat-daily`、`stock-market-heat-backfill`<br>和服務使用同一個 image，以不同的 command 執行<br>記憶體：daily 1 GiB、backfill 2 GiB（預設 512 MiB 不夠，backfill 產生快照時會 OOM） |
-| Cloud Scheduler | `stock-market-heat-daily-afternoon`：週一至週五 13:00–16:00 每小時<br>`stock-market-heat-daily`：週一至週五 18:00、21:00<br>`stock-market-heat-daily-morning`：週二至週六 07:00<br>皆為 Asia/Taipei，觸發 daily Job |
+| Cloud Run Job | `stock-market-heat-daily`、`stock-market-heat-backfill`、`stock-market-heat-probe`（只記錄交易所更新時間，§7.6）<br>和服務使用同一個 image，以不同的 command 執行<br>記憶體：daily 1 GiB、backfill 2 GiB（預設 512 MiB 不夠，backfill 產生快照時會 OOM）、probe 512 MiB |
+| Cloud Scheduler | `stock-market-heat-daily-afternoon`：週一至週五 13:00<br>`stock-market-heat-daily`：週一至週五 18:00、21:00（已暫停）<br>`stock-market-heat-daily-morning`：週二至週六 07:00<br>`stock-market-heat-probe`：每 30 分鐘（全天）<br>皆為 Asia/Taipei；前三個觸發 daily Job，probe 觸發 probe Job |
 | GCS bucket | `$SNAPSHOT_BUCKET`，lifecycle：`raw/` 保留 180 天（不可少於 90 天：sitemap 收錄近 90 天的公告，公告內容從 `raw/` 讀出，§8.1、§8.5） |
 | Secret Manager | `FUGLE_API_KEY`、`GEMINI_API_KEY` |
-| Service account | 服務（`stock-market-heat-run`）：GCS 讀取、Secret 存取<br>Job（`stock-market-heat-job`）：GCS 讀寫、Secret 存取<br>Scheduler（`stock-market-heat-scheduler`）：觸發 daily Job<br>Cloud Build（`stock-market-heat-build`）：推 image、部署服務、更新 Job |
+| Service account | 服務（`stock-market-heat-run`）：GCS 讀取、Secret 存取<br>Job（`stock-market-heat-job`）：GCS 讀寫、Secret 存取<br>Scheduler（`stock-market-heat-scheduler`）：觸發 daily 和 probe Job<br>Cloud Build（`stock-market-heat-build`）：推 image、部署服務、更新 Job |
 | Cloud Build trigger | 連接 GitHub repo `stock-market-heat`，只在 `^main$` 分支觸發 |
 | 自訂網域 | `cara.tw`：Cloud Run 網域對應（免費、Google 代管憑證、HTTP 轉 HTTPS）；`PUBLIC_ORIGIN=https://cara.tw`。網域對應不能用時改用外部應用程式負載平衡器。見 §15.14、ADR 0015 |
 
@@ -1045,11 +1073,11 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 
 | 層級 | 範圍 |
 |---|---|
-| 後端單元測試 | - 指標與關注度的純函式<br>- 民國年轉換與數字清洗<br>- 股票過濾（普通股、ETF、排除項目）<br>- 休市日過濾與 `marketStatus`<br>- 篩選條件的驗證與執行（含 `includeEtf`）<br>- 富果訂閱管理：參考計數、延遲取消、LRU、額滿<br>- Origin 檢查、限流與快取 |
+| 後端單元測試 | - 指標與關注度的純函式<br>- 民國年轉換與數字清洗<br>- 股票過濾（普通股、ETF、排除項目）<br>- 休市日過濾與 `marketStatus`<br>- 篩選條件的驗證與執行（含 `includeEtf`）<br>- 富果訂閱管理：參考計數、延遲取消、LRU、額滿<br>- Origin 檢查、限流與快取<br>- WebSocket 的 Origin 檢查，以及每條連線與每 IP 的訂閱上限（§15.19）<br>- AI 禁止用語的判斷，只擋建議語氣（§10.1、§15.20）<br>- 閒置 IP 的限流紀錄清理，以及 quota 查詢不建立紀錄（§10.4） |
 | 後端 API 測試 | - 用 FastAPI TestClient 搭配 fixture 快照（LocalStore），涵蓋所有端點<br>- SSE 的事件順序<br>- 錯誤格式<br>- 快照的延遲檢查（超過 10 分鐘才重新讀取）<br>- 歷史日期：`/api/market/dates`、`overview?date=` 的正常與 404 情況、歷史快照 LRU<br>- 批次查詢 `/api/stocks?symbols=` 的 `notFound[]` 與 50 檔上限<br>- `StockRow` 在各端點格式一致；`attentionParts` 兩項相加等於 `attention`<br>- `/api/ai/quota` 不扣次數 |
 | 管線測試 | - 用錄製下來的 OpenAPI 和 Yahoo股市 RSS 回應（`tests/fixtures/`）跑一次 daily，比對產生的快照<br>- 冪等<br>- 休市日<br>- 單一來源失敗 |
-| 前端單元測試 | - `useTabLeader`、`RealtimeCoordinator`（§9.4 列出的所有情境）<br>- 區間計算<br>- SSE 解析<br>- WebSocket 重連與心跳<br>- watchlist 跨分頁同步<br>- URL 序列化 |
-| E2E（Playwright） | - 用 `page.route` mock API，走完 §2.1 首次造訪動線的每一步<br>- 財經新聞來源失效時的降級顯示<br>- 多個 page 只有一條即時連線，名額上限正確<br>- 每一頁都有頁尾 |
+| 前端單元測試 | - `useTabLeader`、`RealtimeCoordinator`（§9.4 列出的所有情境）<br>- bfcache 暫停與還原（§9.4 C）<br>- AI 面板：停止或切換範本後，舊串流不寫入畫面（§3.5）<br>- 區間計算<br>- SSE 解析<br>- WebSocket 重連與心跳<br>- watchlist 跨分頁同步<br>- URL 序列化 |
+| E2E（Playwright） | - 用 `page.route` mock API，走完 §2.1 首次造訪動線的每一步<br>- 財經新聞來源失效時的降級顯示<br>- 多個 page 只有一條即時連線，名額上限正確<br>- 頁面進入 bfcache 再還原後，即時行情自動接回<br>- AI 串流中按停止、再切換範本，只顯示新的回答<br>- 每一頁都有頁尾 |
 | 手動測試 | - 部署後手動觸發一次 daily Job<br>- 盤中實際打開 6 檔股票的即時頁面<br>- 讓 WebSocket 連線超過 60 分鐘，確認被切斷後能自動接回 |
 
 ---
@@ -1103,7 +1131,7 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 - **其他方案**：
   - *不設上限*：一個使用者就能耗盡全站額度。
   - *上限 1 檔*：同時看兩檔股票是常見的需求，上限 1 檔太嚴格。
-- **後果**：全站最少可以同時服務 2–3 個使用者看即時行情，對這個網站的流量來說足夠。如果之後升級富果方案，只要調整 `MAX_SYMBOLS_PER_BROWSER` 和 `FUGLE_MAX_SUBSCRIPTIONS`。
+- **後果**：全站最少可以同時服務 2–3 個使用者看即時行情，對這個網站的流量來說足夠。如果之後升級富果方案，要調整 `MAX_SYMBOLS_PER_BROWSER`、`FUGLE_MAX_SUBSCRIPTIONS`，以及伺服器端的 `MAX_SYMBOLS_PER_CONNECTION`、`MAX_SYMBOLS_PER_IP`（§15.19）。
 
 ### 15.3 富果訂閱預算（伺服器層）
 - **決定**：參考計數、60 秒延遲取消、LRU 淘汰、額滿時通知前端。和 §15.1、§15.2 一起組成兩層連線治理。
@@ -1227,7 +1255,7 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 
 ### 15.16 個股收盤價盤後改用富果日 K（ADR 0017）
 - **決定**：個股頁的收盤與漲跌在盤後（13:30 以後的交易日）改用富果日 K 當天那一根。其他資料仍是快照，並各自標示資料日期。
-- **理由**：證交所 OpenAPI 的當天資料要到隔天約 12:14 才更新（§7.6），盤後頁首會一直是前一天的收盤；富果日 K 盤後很快就有當天資料，而且 K 線本來就用富果，不需要新的資料來源。
+- **理由**：證交所 OpenAPI 在當天 21:00 還沒有當天資料，隔天 07:00 的檢查已經有（實測，§7.6），盤後頁首會一直是前一天的收盤；富果日 K 盤後很快就有當天資料，而且 K 線本來就用富果，不需要新的資料來源。
 - **其他方案**：
   - *證交所與櫃買的官網（www）當天資料*：一次取得全市場，不佔配額，也能更新列表；但不是官方 OpenAPI，格式沒有保證，還沒在 Cloud Run 上實測。
   - *整份快照改成當天建立*：要依賴同樣的官網來源，估值還是前一天，影響範圍太大。
@@ -1236,10 +1264,10 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
 
 ### 15.17 日 K 快取：區間包含今天時只快取 60 秒（ADR 0018）
 - **決定**：日、週、月 K 的區間包含今天時快取 60 秒；區間全在過去時快取到快照更新，上限 24 小時。分 K 不變。
-- **理由**：快取 key 含結束日，原本固定快取 24 小時，收盤後富果併入當天的日 K，同一天再查仍會拿到沒有當天那一根的舊結果。SPEC 原文「快取到下一次快照更新」也會讓盤後的日 K 要等隔天中午的快照。
+- **理由**：快取 key 含結束日，原本固定快取 24 小時，收盤後富果併入當天的日 K，同一天再查仍會拿到沒有當天那一根的舊結果。SPEC 原文「快取到下一次快照更新」也會讓盤後的日 K 要等隔天的快照。
 - **其他方案**：
   - *依收盤時間切換 TTL*：要判斷收盤時點，而且富果併入有延遲，時間點不好抓。
-  - *日 K 跟快照走（SPEC 原文）*：收盤後要等隔天中午的快照才有當天那一根。
+  - *日 K 跟快照走（SPEC 原文）*：收盤後要等隔天的快照才有當天那一根。
 - **後果**：區間包含今天的日 K 查詢，同一檔同一區間快取過期後才會再查富果，受共用 token bucket 控管（§11.1）。AI 解讀的日 K 以快照日為結束日，不受影響；盤後報價（§15.16）的快取也不受影響。
 
 ### 15.18 K 線端點：區間上限與每 IP 配額（ADR 0019）
@@ -1252,3 +1280,60 @@ useRealtime(symbol: MaybeRefOrGetter<string>): {
   - *快取 key 對齊到月初*：攻擊者只要換成其他月份，就能繼續打富果，只能降低成本，不能防止耗盡。
   - *Cloud Armor 或 reCAPTCHA*：要改負載平衡器架構（§15.7、ADR 0015），先保留為之後的選項。
 - **後果**：一個 IP 最多吃掉每分鐘 10 次額度，其他人的額度不受影響。同一個 NAT 後面的使用者會共用這 10 次（我的判斷：一般操作應該碰不到，要看實際流量）。分散到 6 個以上 IP 仍能耗盡全站額度（見 ADR 0019）。超過 6 年的請求會收到 422（前端不會送出，只有直接呼叫 API 才會遇到）。冷啟動時計數歸零（§15.6）。IP 計數表最多保留 5,000 個 IP。
+
+### 15.19 WebSocket 即時行情：Origin 檢查與伺服器端的訂閱上限（ADR 0020）
+- **決定**：
+  - `/ws/realtime` 握手時檢查 `Origin`，只接受 `PUBLIC_ORIGIN` 內的來源；沒有 `Origin` 也拒絕。
+  - 每條連線最多 2 檔（`MAX_SYMBOLS_PER_CONNECTION = 2`）。
+  - 同一個 IP 的所有連線合計最多 2 檔（`MAX_SYMBOLS_PER_IP = 2`），同一檔只算一次。
+  - 同一個 IP 最多 20 條連線（`MAX_CONNECTIONS_PER_IP = 20`）。被拒絕時先送統一格式的 error，再關閉。
+  - 單一連線每秒最多 10 則訊息（`MAX_MESSAGES_PER_SECOND = 10`）。超過時送 `RATE_LIMITED` error，再以 1008 關閉。
+- **理由**：瀏覽器不會對 WebSocket 套用 CORS，任何網站的程式都能連上。「每個瀏覽器最多 2 檔」（§15.2）只在前端強制。全站只有富果 5 個名額，而且有人在看的代碼不會被淘汰，所以幾條連線就能佔滿全站，其他使用者退回非即時。
+- **其他方案**：
+  - *只限每 IP 的連線數*：每條連線 2 檔時，3 條連線就能佔滿 5 檔；而且共用 IP 的人會被整條擋掉。
+  - *只做 Origin 檢查*：Origin 只擋瀏覽器，腳本可以偽造（§15.7）。
+  - *握手前直接以 HTTP 403 拒絕*：拿不到統一格式的錯誤內容，所以先接受握手，送出錯誤後再關閉。
+  - *登入或固定 token*：理由同 §15.7。
+- **後果**：
+  - 前端的正常流程不會碰到這些上限：leader 只有一條連線，最多 2 檔。
+  - 同一個網路（例如家用 Wi-Fi）的多個裝置合計只能即時看 2 檔，其餘收到非即時資料。
+  - 本機開發時所有連線都來自 `127.0.0.1`，同一台機器的瀏覽器合計 2 檔。
+  - 需要 `PUBLIC_ORIGIN` 設定正確。用其他網址（例如 LAN IP 或 `*.run.app`）開啟時，即時功能連不上，AI 也一樣。
+  - 上限在連線關閉後釋放。uvicorn 預設每 20 秒送一次 WebSocket ping，20 秒內沒有 pong 就關閉（Dockerfile 沒有覆寫這個設定），所以斷線最長約 40 秒才會被伺服器察覺。期間同一網路的新訂閱可能暫時收到 `subscription_full`，之後會自動改善。
+  - 分散在很多 IP 的攻擊仍然有效，見 §15.18。
+  - 數字是我的判斷，要看實際流量再調整（程式常數）。
+
+### 15.20 AI 禁止用語：「推薦」等直接擋，「買進」等只擋建議語氣（ADR 0021）
+- **決定**：
+  - 「推薦」「目標價」「停損」「停利」「逢低」只要出現就視為建議。
+  - 「買進」「賣出」「加碼」「減碼」「進場」「出場」「布局」只有在建議語氣（「建議」「可以」「可再」「適合」「值得」「應該」「不妨」「考慮」）之後、同一個分句內、中間最多隔 2 個字時才算違規。
+  - 串流時每次都檢查目前累積的全文，詞被切在兩個 chunk 也會抓到。
+- **理由**：原本只要出現字串就擋，「資金進場」「產業布局」「外資加碼」這類中性描述也會被擋，個股回答被中止、每日解讀整份作廢。這些詞在財經文章裡很常見，誤擋的代價比漏擋高。
+- **其他方案**：
+  - *維持子字串比對*：安全，但誤擋太多，解讀幾乎無法產生。
+  - *交給模型自己判斷*：不可靠，正是要防的事。
+  - *只擋完整的建議句型（規則白名單）*：更準，但規則很多，之後難以維護。
+- **後果**：
+  - 沒有建議語氣的說法會漏掉，例如只寫「可以買」（沒有「買進」）或「進場價」。系統提示詞仍禁止這些說法，這是剩下的風險。
+  - 規則是程式常數（`FORBIDDEN_TERMS`、`ADVISORY_CUES`、`ADVISORY_TERMS`），改動時要同步更新 `test_neutral_market_wording_is_allowed` 與 `test_advisory_wording_is_rejected`。
+
+### 15.21 頁面進入 bfcache 時暫停即時連線，還原時在同一個實例上接回（ADR 0022）
+- **決定**：
+  - `pagehide` 且 `persisted` 時呼叫 `pause()`：關閉頻道、WebSocket 與計時器，保留目前的訂閱。
+  - `pageshow` 且 `persisted` 時呼叫 `resume()`：重新開頻道，回到 leader 選舉，依目前的訂閱重新加入。
+  - 一般卸載（`pagehide` 且非 `persisted`）才呼叫 `dispose()`。
+- **理由**：頁面還原後 JS 狀態還在，元件仍持有行情的監聽器。原本 `dispose()` 會清空訂閱並關閉頻道，還原後畫面不會再更新。這是從程式碼推論的結果，還沒在真實瀏覽器重現。
+- **其他方案**：
+  - *還原後重建單例，讓元件重新訂閱*：元件要知道單例被換掉，監聽器與生命週期都要重新綁定，改動範圍大。
+  - *什麼都不做，交給瀏覽器的 bfcache*：開著 WebSocket 或 BroadcastChannel 的頁面能不能進 bfcache，取決於瀏覽器與頁面狀態，不能假設。
+- **後果**：
+  - 如果頁面被還原，連線和訂閱會自動接回，不需要重新載入。
+  - 如果瀏覽器沒有把頁面放進 bfcache，就是一般的重新載入，建立新的單例，和之前一樣。
+  - E2E 以 `PageTransitionEvent` 模擬事件，不是真的凍結頁面；2026/12/16 在使用者的 Chrome（159）實測：對照頁（選股器）與股票頁（即時分頁）返回時都從 bfcache 還原，`pageshow` 與 `pagehide` 的 `persisted` 都是 true，JS 狀態保留。但股票頁收盤後沒有建立 WebSocket（顯示「非即時：已收盤」），所以「暫停後接回連線」這段還沒有測到，要在盤中（週一至週五 09:00–13:30）測。另外，內建瀏覽器（內嵌的 Chrome 156）返回時不會還原頁面，當時的結果不能用來判斷。
+### 15.22 公告詳細頁每 IP 限流 20 次／分鐘
+- **決定**：`GET /api/stocks/{symbol}/announcements/{id}` 每個 IP 每分鐘最多 20 次（沿用 `IpBudget`），超過回 429 `RATE_LIMITED`。
+- **理由**：查無的 ID 也會讀 GCS（最多 11 天 × 2 個來源，共 22 個檔案），且查無不會快取太久（§8.1 之外的實作：查無只快取 60 秒）。沒有限制時，大量不同的 ID 會直接放大 GCS 讀取。正常使用者很少打到查無，找到的公告會被快取，所以 20 次對正常瀏覽足夠。
+- **其他方案**：
+  - *只快取*：查無的快取只能擋重複的 ID，擋不住大量不同的 ID。
+  - *10 次／分鐘*：可行，但共用 IP 的人較容易誤擋。
+

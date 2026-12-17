@@ -406,3 +406,58 @@ def test_requests_without_ip_only_use_the_global_bucket():
     for i in range(fr.IP_CALLS_PER_MINUTE + 5):
         get(service, **_distinct_range(i))
     assert len(calls) == fr.IP_CALLS_PER_MINUTE + 5
+
+
+def test_cancelled_owner_lets_waiting_request_retry():
+    calls = []
+
+    async def fetch(kind, symbol, params):
+        calls.append(1)
+        await asyncio.sleep(0.2)
+        return {"data": [{"date": params["to"], "open": 1, "high": 2, "low": 1, "close": 2, "volume": 100}]}
+
+    service = fr.CandleService("key", fetch=fetch, clock=Clock())
+    args = dict(snapshot_date="x", market_open=False)
+
+    async def scenario():
+        owner = asyncio.create_task(service.candles("2330", "D", date(2026, 6, 1), date(2026, 11, 30), **args))
+        await asyncio.sleep(0.05)
+        waiter = asyncio.create_task(service.candles("2330", "D", date(2026, 6, 1), date(2026, 11, 30), **args))
+        await asyncio.sleep(0.01)
+        owner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await owner
+        return await asyncio.wait_for(waiter, 2)  # 修正前這裡會一直等
+
+    rows = asyncio.run(scenario())
+    assert len(rows) == 1 and len(calls) == 2
+
+
+def test_concurrent_daily_quote_requests_share_one_fetch():
+    calls = []
+    rows = [bar("2026-12-04", 100), bar("2026-12-07", 103)]
+
+    async def fetch(kind, symbol, params):
+        calls.append(1)
+        await asyncio.sleep(0.05)  # 讓三個請求真的同時進行
+        return {"data": rows}
+
+    service = fr.CandleService("key", fetch=fetch, clock=Clock())
+
+    async def scenario():
+        return await asyncio.gather(*(service.daily_quote("3581", QUOTE_DAY) for _ in range(3)))
+
+    results = asyncio.run(scenario())
+    assert len(calls) == 1
+    assert results[0] == results[1] == results[2] == {"date": "2026-12-07", "close": 103, "change": 3.0, "changePct": 3.0}
+
+
+def test_non_json_fugle_response_is_502():
+    """富果回 200 但不是 JSON（例如維護頁）：回 502 的統一錯誤，不是 500。"""
+    import httpx2 as httpx
+
+    service = fr.CandleService("key")
+    service._client = httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200, text="<html>")))
+    with pytest.raises(ApiError) as exc:
+        asyncio.run(service.candles("2330", "D", date(2026, 1, 1), date(2026, 1, 10), snapshot_date="2026-01-10", market_open=False))
+    assert exc.value.status_code == 502

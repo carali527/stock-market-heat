@@ -59,27 +59,37 @@ class SnapshotService:
         meta = read_json(self.store, LATEST)
         index = read_json(self.store, INDEX) or {"dates": []}
         holidays = read_json(self.store, HOLIDAYS) or []
+        # 讀檔都在鎖外做，避免大檔下載時其他請求全部等在鎖上
+        loaded = None
+        if meta is not None and (self._latest is None or meta != self._latest_meta):
+            loaded = self._load(meta["date"])
+        ai = None
+        if (
+            meta is not None
+            and self._latest is not None
+            and meta == self._latest_meta
+            and (self._latest.ai is None or self._latest.ai.get("status") != "ready")
+        ):
+            ai = read_json(self.store, ai_daily_path(self._latest.date))
         with self._lock:
             self._checked_at = self._clock()
             self._dates = index["dates"][:MAX_DATES]
             self._holidays = set(holidays)
             if meta is None:
                 return
-            if self._latest is None or meta != self._latest_meta:
-                loaded = self._load(meta["date"])
-                if loaded is not None:
-                    self._latest, self._latest_meta = loaded, meta
-                    self._history.pop(loaded.date, None)
-            elif self._latest.ai is None or self._latest.ai.get("status") != "ready":
-                self._latest.ai = read_json(self.store, ai_daily_path(self._latest.date))
+            if loaded is not None:
+                self._latest, self._latest_meta = loaded, meta
+                self._history.pop(loaded.date, None)
+            elif ai is not None and self._latest is not None:
+                self._latest.ai = ai
 
     def _maybe_refresh(self) -> None:
-        if self._checked_at is None:
-            self.refresh()
-            return
-        interval = CHECK_INTERVAL_SECONDS if self._latest else EMPTY_RETRY_SECONDS
-        if self._clock() - self._checked_at >= interval:
-            self.refresh()
+        with self._lock:
+            interval = CHECK_INTERVAL_SECONDS if self._latest else EMPTY_RETRY_SECONDS
+            if self._checked_at is not None and self._clock() - self._checked_at < interval:
+                return
+            self._checked_at = self._clock()  # 先佔住：重載期間同時到達的請求不再重複讀檔
+        self.refresh()
 
     # ---------- 查詢 ----------
 
@@ -91,6 +101,10 @@ class SnapshotService:
     def latest_date(self) -> str | None:
         self._maybe_refresh()
         return self._latest.date if self._latest else None
+
+    def peek_latest(self) -> Snapshot | None:
+        """只回傳記憶體中目前的最新快照，不讀檔。給 event loop 上的呼叫端用（例如 WebSocket 的代碼檢查）。"""
+        return self._latest
 
     def latest(self) -> Snapshot:
         self._maybe_refresh()
@@ -120,6 +134,3 @@ class SnapshotService:
             while len(self._history) > HISTORY_CACHE_SIZE:
                 self._history.popitem(last=False)
         return loaded
-
-    def cached_history_dates(self) -> list[str]:
-        return list(self._history)
