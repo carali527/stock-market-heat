@@ -204,9 +204,12 @@ class RealtimeHub:
             if len(self.subs) >= self.max_subscriptions and not await self._evict_one():
                 self._send(cid, {"type": "subscription_full", "symbol": symbol, "message": FULL_MESSAGE})
                 return
-            # idle_since 先設好：如果下面的 await 期間請求被取消，這筆沒人用的訂閱仍會被延遲取消清掉
-            sub = self.subs[symbol] = Subscription(idle_since=now)
-            await self._upstream_subscribe(symbol)
+            if symbol in self.subs:  # 淘汰時的 await 期間，另一個請求可能已經訂閱同一檔；沿用它，不重複訂閱
+                sub = self.subs[symbol]
+            else:
+                # idle_since 先設好：如果下面的 await 期間請求被取消，這筆沒人用的訂閱仍會被延遲取消清掉
+                sub = self.subs[symbol] = Subscription(idle_since=now)
+                await self._upstream_subscribe(symbol)
 
         sub.last_used, sub.idle_since = now, None
         self.refs.setdefault(symbol, set()).add(cid)

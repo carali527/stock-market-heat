@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 
 from app.market import ai_daily
-from app.market.presets import load_presets, matched_presets
+from app.market.presets import load_presets
+from app.services.screener import matched_presets
 from app.market.sources import yahoo_rss
 from app.market.store import LocalStore, read_json, write_json
 
@@ -95,3 +96,14 @@ def test_load_recent_news_skips_legacy_cnyes_items(tmp_path):
         [{"newsId": "abc", "title": "新", "url": "https://tw.news.yahoo.com/x.html", "publishAt": 2, "source": "Yahoo股市"}],
     )
     assert [n["title"] for n in load_recent_news(store, "2026-11-30")] == ["新"]
+
+
+def test_rss_keeps_only_https_links():
+    xml = (
+        "<rss><channel>"
+        "<item><title>好</title><link>https://tw.stock.yahoo.com/a</link><pubDate>Mon, 30 Nov 2026 01:00:00 +0800</pubDate></item>"
+        "<item><title>壞</title><link>javascript:alert(1)</link><pubDate>Mon, 30 Nov 2026 01:00:00 +0800</pubDate></item>"
+        "</channel></rss>"
+    )
+    assert [n["title"] for n in yahoo_rss.parse(xml)] == ["好"]
+

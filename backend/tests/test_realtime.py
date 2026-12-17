@@ -397,3 +397,27 @@ def test_reconnect_resubscribes_even_if_a_symbol_is_added_while_sending():
 
     run(scenario())
 
+
+
+def test_concurrent_subscribe_to_same_symbol_while_evicting_sends_one_upstream_subscribe():
+    """額度滿時淘汰要 await；等待期間另一個請求訂閱同一檔，不能重複送出訂閱（否則富果多佔一個名額，記不住它）。"""
+
+    class SlowUpstream(FakeUpstream):
+        async def send(self, raw):
+            await asyncio.sleep(0.05)
+            await super().send(raw)
+
+    async def scenario():
+        hub, _, _ = make_hub(max_subs=2)
+        hub._upstream = SlowUpstream()
+        hub.subs = {
+            "A": rt.Subscription(upstream_id="1", idle_since=0.0),
+            "B": rt.Subscription(upstream_id="2", idle_since=0.0),
+        }
+        cid1, _ = hub.register()
+        cid2, _ = hub.register()
+        await asyncio.gather(hub.subscribe(cid1, "C"), hub.subscribe(cid2, "C"))
+        assert [m["data"]["symbol"] for m in hub._upstream.events("subscribe")] == ["C"]
+        assert set(hub.subs) == {"B", "C"} and hub.refs["C"] == {cid1, cid2}
+
+    run(scenario())

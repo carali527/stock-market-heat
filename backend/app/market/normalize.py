@@ -6,6 +6,7 @@ from datetime import date
 from typing import Any
 
 from app.core.timeutil import compact_to_date, roc_month, roc_to_date
+from app.market.indicators import round_or_none
 
 _NULLS = {"", "-", "--", "---", "----", "N/A", "NA", "－", "—"}
 _COMMON = re.compile(r"^\d{4}$")  # 00 開頭的先被 _ETF 接走
@@ -169,14 +170,10 @@ def parse_revenue(rows: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
         if code in out and out[code]["revenue_month"] >= month:
             continue
         out[code] = {
-            "revenue_yoy_pct": _round(clean_number(r.get("營業收入-去年同月增減(%)")), 2),
+            "revenue_yoy_pct": round_or_none(clean_number(r.get("營業收入-去年同月增減(%)")), 2),
             "revenue_month": month,
         }
     return out
-
-
-def _round(value: float | None, digits: int) -> float | None:
-    return None if value is None else round(value, digits)
 
 
 # ---------- 重大訊息 ----------

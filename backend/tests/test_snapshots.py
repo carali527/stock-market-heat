@@ -57,3 +57,15 @@ def test_missing_announcement_is_found_once_its_raw_file_appears(monkeypatch):
     assert ann.find_announcement(store, "2330", aid) is None  # 60 秒內仍是快取的查無
     now[0] = 61
     assert ann.find_announcement(store, "2330", aid)["id"] == aid
+
+
+def test_index_is_rebuilt_from_snapshot_folder(tmp_path):
+    """index.json 由 snapshot/ 資料夾重建，舊的清單不會留下不存在的日期。"""
+    from app.market.snapshots import INDEX, publish_snapshot
+    from app.market.store import LocalStore, read_json, write_json
+
+    store = LocalStore(tmp_path)
+    write_json(store, INDEX, {"dates": ["2026-01-01"]})
+    publish_snapshot(store, {"date": "2026-11-30"})
+    publish_snapshot(store, {"date": "2026-11-27"}, make_latest=False)
+    assert read_json(store, INDEX) == {"dates": ["2026-11-30", "2026-11-27"]}

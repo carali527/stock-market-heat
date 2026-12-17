@@ -23,16 +23,3 @@ def load_presets() -> tuple[dict[str, Any], ...]:
     return tuple(json.loads(PRESETS_FILE.read_text(encoding="utf-8")))
 
 
-def matches(row: dict[str, Any], conditions: list[dict[str, Any]]) -> bool:
-    for cond in conditions:
-        value = row.get(cond["field"])
-        if value is None:
-            return False
-        if not OPS[cond["op"]](value, cond["value"]):
-            return False
-    return True
-
-
-def matched_presets(row: dict[str, Any], presets: tuple[dict[str, Any], ...] | None = None) -> list[str]:
-    presets = presets if presets is not None else load_presets()
-    return [p["id"] for p in presets if matches(row, p["conditions"])]

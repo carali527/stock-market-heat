@@ -14,7 +14,6 @@ import httpx2 as httpx
 from app.market.sources.http import get_text
 
 URL = "https://tw.stock.yahoo.com/rss?category=tw-market"
-SOURCE_NAME = "Yahoo股市"
 
 
 def news_id(link: str) -> str:
@@ -33,7 +32,7 @@ def parse(xml_text: str) -> list[dict[str, Any]]:
         title = (item.findtext("title") or "").strip()
         link = (item.findtext("link") or "").strip()
         pub = (item.findtext("pubDate") or "").strip()
-        if not title or not link or not pub:
+        if not title or not link or not pub or not link.startswith("https://"):  # 只保留 https 連結，避免 javascript: 之類的網址被前端當成 href
             continue
         nid = news_id(link)
         if nid in seen:

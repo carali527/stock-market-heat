@@ -4,15 +4,20 @@ from datetime import datetime
 from typing import Any
 
 from app.core.timeutil import TAIPEI
-from app.market.indicators import attention_level
-
-
-def _r(value: float | None, digits: int = 2) -> float | None:
-    return None if value is None else round(value, digits)
+from app.market.indicators import attention_level, round_or_none
 
 
 def _published_at(epoch: int) -> str:
     return datetime.fromtimestamp(epoch, TAIPEI).isoformat(timespec="seconds")
+
+
+def ai_summary(ai: dict[str, Any] | None) -> dict[str, Any]:
+    """市場解讀的狀態：首頁與 /api/ai/market-daily 共用。"""
+    if not ai:
+        return {"status": "pending"}
+    if ai.get("status") == "ready":
+        return {"status": "ready", "sections": ai["sections"]}
+    return {"status": "failed"}
 
 
 def stock_row(row: dict[str, Any]) -> dict[str, Any]:
@@ -25,14 +30,14 @@ def stock_row(row: dict[str, Any]) -> dict[str, Any]:
         "industryName": row.get("industry_name"),
         "isEtf": row["is_etf"],
         "close": row.get("close"),
-        "change": _r(row.get("change")),
+        "change": round_or_none(row.get("change")),
         "changePct": row.get("change_pct"),
         "volume": row.get("volume"),
         "value": row.get("value"),
         "volumeRatio5d": row.get("volume_ratio_5d"),
-        "attention": _r(row.get("attention")),
+        "attention": round_or_none(row.get("attention")),
         "attentionRank": row.get("attention_rank"),
-        "attentionParts": {k: _r(v) for k, v in parts.items()} if parts else None,
+        "attentionParts": {k: round_or_none(v) for k, v in parts.items()} if parts else None,
     }
 
 

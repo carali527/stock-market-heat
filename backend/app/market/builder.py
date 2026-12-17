@@ -8,14 +8,10 @@ from typing import Any
 from app.core.timeutil import TAIPEI
 from app.market import indicators as ind
 from app.market.industries import industry_name
-from app.market.presets import matched_presets
+from app.services.screener import matched_presets
 
 RANKING_SIZE = 30
 TOP_STOCKS_PER_INDUSTRY = 3
-
-
-def _r(value: float | None, digits: int = 2) -> float | None:
-    return None if value is None else round(value, digits)
 
 
 def _stock_series(history: list[list[dict[str, Any]]]) -> dict[str, list[dict[str, Any]]]:
@@ -45,13 +41,13 @@ def compute_row(
     ma5, ma20, ma60 = (ind.sma(closes, n) if traded else None for n in (5, 20, 60))
     high_52w, low_52w = ind.high_low(highs, lows) if traded else (None, None)
     row.update(
-        ma5=_r(ma5),
-        ma20=_r(ma20),
-        ma60=_r(ma60),
-        ma20_gap_pct=_r(ind.gap_pct(today.get("close"), ma20)),
-        ma60_gap_pct=_r(ind.gap_pct(today.get("close"), ma60)),
-        volume_ratio_5d=_r(ind.volume_ratio_5d(volumes)) if traded else None,
-        rsi14=_r(ind.rsi(closes)) if traded else None,
+        ma5=ind.round_or_none(ma5),
+        ma20=ind.round_or_none(ma20),
+        ma60=ind.round_or_none(ma60),
+        ma20_gap_pct=ind.round_or_none(ind.gap_pct(today.get("close"), ma20)),
+        ma60_gap_pct=ind.round_or_none(ind.gap_pct(today.get("close"), ma60)),
+        volume_ratio_5d=ind.round_or_none(ind.volume_ratio_5d(volumes)) if traded else None,
+        rsi14=ind.round_or_none(ind.rsi(closes)) if traded else None,
         high_52w=high_52w,
         low_52w=low_52w,
         cross_above_ma20=traded and ind.cross_above(closes, 20),
@@ -66,7 +62,7 @@ def compute_row(
             [abs(r.get("change_pct") or 0.0) for r in past],
             weights,
         )
-    row["attention"] = _r(parts["attention"], 4) if parts else None
+    row["attention"] = ind.round_or_none(parts["attention"], 4) if parts else None
     row["attention_parts"] = {"volume": parts["volume"], "move": parts["move"]} if parts else None
     row["attention_z"] = {"volume": parts["z_volume"], "move": parts["z_move"]} if parts else None
     row["attention_rank"] = None
@@ -104,12 +100,12 @@ def _industries(
                 "code": code,
                 "name": industry_name(code),
                 "count": len(rows),
-                "changePct": _r(fmean(pcts)) if pcts else None,
-                "changePctValueWeighted": _r(sum(p * w for p, w in weighted) / weight_sum) if weight_sum else None,
+                "changePct": ind.round_or_none(fmean(pcts)) if pcts else None,
+                "changePctValueWeighted": ind.round_or_none(sum(p * w for p, w in weighted) / weight_sum) if weight_sum else None,
                 "value": value,
-                "valueShare": _r(value / total_value * 100) if total_value else None,
-                "valueVs5d": _r(value / avg_past) if avg_past else None,
-                "upRatio": _r(sum(1 for p in pcts if p > 0) / len(pcts), 4) if pcts else None,
+                "valueShare": ind.round_or_none(value / total_value * 100) if total_value else None,
+                "valueVs5d": ind.round_or_none(value / avg_past) if avg_past else None,
+                "upRatio": ind.round_or_none(sum(1 for p in pcts if p > 0) / len(pcts), 4) if pcts else None,
                 "topSymbols": [r["symbol"] for r in top[:TOP_STOCKS_PER_INDUSTRY]],
             }
         )
@@ -171,7 +167,7 @@ def build_snapshot(
             "flat": sum(1 for r in stocks if (r.get("change_pct") or 0) == 0),
         },
         "totalValue": total_value,
-        "totalValueVs5dPct": _r((total_value / fmean(past_totals) - 1) * 100)
+        "totalValueVs5dPct": ind.round_or_none((total_value / fmean(past_totals) - 1) * 100)
         if past_totals and fmean(past_totals)
         else None,
         "industries": _industries(stocks, history, stock_value),

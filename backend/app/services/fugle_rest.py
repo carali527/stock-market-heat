@@ -13,6 +13,7 @@
 import asyncio
 import logging
 import math
+import threading
 import time
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable
@@ -91,18 +92,20 @@ class IpBudget:
         self.per_minute = per_minute
         self._clock = clock
         self._buckets: OrderedDict[str, TokenBucket] = OrderedDict()
+        self._lock = threading.Lock()  # 同步路由會在多條執行緒裡呼叫
 
     def try_take(self, ip: str, n: int) -> float:
         """拿得到回傳 0；拿不到回傳要等幾秒。"""
-        bucket = self._buckets.get(ip)
-        if bucket is None:
-            bucket = TokenBucket(self.per_minute, self._clock)
-            self._buckets[ip] = bucket
-            while len(self._buckets) > IP_BUDGET_MAX_KEYS:
-                self._buckets.popitem(last=False)
-        else:
-            self._buckets.move_to_end(ip)
-        return bucket.try_take(n)
+        with self._lock:
+            bucket = self._buckets.get(ip)
+            if bucket is None:
+                bucket = TokenBucket(self.per_minute, self._clock)
+                self._buckets[ip] = bucket
+                while len(self._buckets) > IP_BUDGET_MAX_KEYS:
+                    self._buckets.popitem(last=False)
+            else:
+                self._buckets.move_to_end(ip)
+            return bucket.try_take(n)
 
 
 def default_range(tf: str, latest: date) -> tuple[date, date]:

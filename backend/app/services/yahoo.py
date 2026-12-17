@@ -59,6 +59,10 @@ def fetch_page(url: str) -> str:
     return res.text
 
 
+def _unavailable() -> ApiError:
+    return ApiError(502, "UPSTREAM_ERROR", "盤中熱門暫時無法取得，請稍後再試")
+
+
 class YahooRankings:
     def __init__(self, fetch: Callable[[str], str] = fetch_page, clock: Callable[[], float] = time.monotonic) -> None:
         self._fetch = fetch
@@ -66,6 +70,7 @@ class YahooRankings:
         self._cache: dict[str, tuple[float, dict[str, Any]]] = {}
         self._lock = threading.Lock()
         self._fetch_locks = {kind: threading.Lock() for kind in PAGES}  # 每種排行同一時間只讓一個請求去爬
+        self._failed_at: dict[str, float] = {}  # 抓失敗的時間：一段時間內不再重試，等鎖的請求直接拿到錯誤
 
     def _cached(self, kind: str) -> dict[str, Any] | None:
         with self._lock:
@@ -82,11 +87,14 @@ class YahooRankings:
             body = self._cached(kind)  # 等鎖的期間，前一個請求可能已經抓好了
             if body is not None:
                 return body
+            if self._clock() - self._failed_at.get(kind, float("-inf")) < CACHE_SECONDS:
+                raise _unavailable()
             url = PAGES[kind]
             try:
                 items = parse_rank_page(self._fetch(url))
             except Exception as exc:
-                raise ApiError(502, "UPSTREAM_ERROR", "盤中熱門暫時無法取得，請稍後再試") from exc
+                self._failed_at[kind] = self._clock()
+                raise _unavailable() from exc
             body = {"items": items, "sourceUrl": url, "fetchedAt": datetime.now(TAIPEI).isoformat(timespec="seconds")}
             with self._lock:
                 self._cache[kind] = (self._clock(), body)

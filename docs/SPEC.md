@@ -325,7 +325,7 @@
 - 頁面：`https://tw.stock.yahoo.com/rank/volume?exchange=TAI`、`/rank/change-up?exchange=TAI`
 - 每列抓取代碼、名稱、價格、漲跌幅。
 - 收到請求時才抓取，後端快取 60 秒。
-- 失敗時回傳 502，並附中文訊息。
+- 失敗時回傳 502，並附中文訊息；失敗後 60 秒內不再重試，排隊的請求直接回 502，不會一個接一個重爬。
 
 ### 5.5 評估後不採用
 - **Google News RSS**：robots.txt 禁止抓取 `/rss/`；每天需要查詢 2,350 次；用名稱查詢的誤判也多。
@@ -422,7 +422,7 @@ news/{YYYY-MM-DD}.json.gz                # 當日 Yahoo股市 新聞列表（new
 meta/holidays.json                       # 已過濾的休市日清單（西元日期）
 snapshot/{YYYY-MM-DD}.json.gz            # API 使用的完整快照
 snapshot/latest.json                     # {"date": "...", "path": "...", "builtAt": "..."}
-snapshot/index.json                      # 可查詢的快照日期清單（新到舊），供「查看歷史日期」使用
+snapshot/index.json                      # 可查詢的快照日期清單（新到舊），供「查看歷史日期」使用；每次發布時由 snapshot/ 資料夾重建，不做讀取後加一天再寫回
 ai/market-daily/{YYYY-MM-DD}.json        # 市場解讀
 backfill/candles/{symbol}.json.gz       # 回補中間結果：每檔的日 K，轉成 daily 前先存這裡
 backfill/checkpoint.json

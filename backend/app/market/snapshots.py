@@ -87,9 +87,8 @@ def publish_snapshot(store: Store, snapshot: dict[str, Any], *, make_latest: boo
     path = snapshot_path(day)
     write_json(store, path, snapshot)
 
-    index = read_json(store, INDEX) or {"dates": []}
-    dates = sorted(set(index["dates"]) | {day}, reverse=True)
-    write_json(store, INDEX, {"dates": dates})
+    # 由 snapshot/ 資料夾重建，不做「讀、加一天、寫回」：兩個 Job 同時寫也不會互相蓋掉日期
+    write_json(store, INDEX, {"dates": sorted(_dates(store, "snapshot"), reverse=True)})
 
     latest = read_json(store, LATEST)
     if make_latest and (latest is None or latest["date"] <= day):

@@ -13,7 +13,7 @@ from app.core.timeutil import market_status, now_taipei
 from app.market.snapshots import ai_daily_path
 from app.market.store import read_json
 from app.routers.market import DateParam, Snapshots
-from app.services import ai_screener, ai_stock
+from app.services import ai_screener, ai_stock, views
 from app.services.ai_guard import AiGuard, check_origin, client_ip
 
 router = APIRouter(prefix="/api/ai")
@@ -28,12 +28,7 @@ def market_daily(snapshots: Snapshots, date: DateParam = None) -> dict[str, Any]
     day = date or snapshots.latest().date
     if day not in snapshots.dates():
         raise ApiError(404, "NOT_FOUND", "查無該日資料")
-    ai = read_json(snapshots.store, ai_daily_path(day))
-    if not ai:
-        return {"date": day, "status": "pending", "sections": []}
-    if ai.get("status") != "ready":
-        return {"date": day, "status": "failed", "sections": []}
-    return {"date": day, "status": "ready", "sections": ai["sections"]}
+    return {"date": day, "sections": [], **views.ai_summary(read_json(snapshots.store, ai_daily_path(day)))}
 
 
 @router.get("/quota")

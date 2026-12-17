@@ -180,6 +180,12 @@ def matches(row: dict[str, Any], conditions: list[dict[str, Any]]) -> bool:
     return True
 
 
+def matched_presets(row: dict[str, Any], presets: tuple[dict[str, Any], ...] | None = None) -> list[str]:
+    """符合哪些預設策略。和選股器用同一套比對（含單位換算），標籤和選股結果才會一致。"""
+    presets = presets if presets is not None else load_presets()
+    return [p["id"] for p in presets if matches(row, p["conditions"])]
+
+
 def run(rows: list[dict[str, Any]], query: dict[str, Any]) -> tuple[int, list[dict[str, Any]]]:
     markets = set(query["market"])
     industries = set(query["industry"])

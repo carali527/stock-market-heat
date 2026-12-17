@@ -27,15 +27,6 @@ def _rows(snap: Snapshot, symbols: list[str]) -> list[dict[str, Any]]:
     return [views.stock_row(snap.rows[s]) for s in symbols if s in snap.rows]
 
 
-def _ai_summary(snap: Snapshot) -> dict[str, Any]:
-    ai = snap.ai
-    if not ai:
-        return {"status": "pending"}
-    if ai.get("status") == "ready":
-        return {"status": "ready", "sections": ai["sections"]}
-    return {"status": "failed"}
-
-
 @router.get("/dates")
 def dates(snapshots: Snapshots) -> dict[str, Any]:
     latest = snapshots.latest()
@@ -71,7 +62,7 @@ def overview(snapshots: Snapshots, date: DateParam = None) -> dict[str, Any]:
             "items": [views.announcement(a) for a in data["announcements"]],
         },
         "news": [views.news_item(n) for n in snap.news[:NEWS_LIST_SIZE]],
-        "aiSummary": _ai_summary(snap),
+        "aiSummary": views.ai_summary(snap.ai),
         "degraded": {"news": data["newsDegraded"], "staleSources": data["staleSources"]},
     }
 

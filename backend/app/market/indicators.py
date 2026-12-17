@@ -8,6 +8,10 @@ HIGH_LOW_WINDOW = 250
 RSI_PERIOD = 14
 
 
+def round_or_none(value: float | None, digits: int = 2) -> float | None:
+    return None if value is None else round(value, digits)
+
+
 def sma(values: list[float], n: int) -> float | None:
     if len(values) < n:
         return None
